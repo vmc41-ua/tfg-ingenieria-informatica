@@ -1,0 +1,6 @@
+<Solution>
+  <Project Path="ArteInfantil.Api/ArteInfantil.Api.csproj" />
+  <Project Path="ArteInfantil.Application/ArteInfantil.Application.csproj" />
+  <Project Path="ArteInfantil.Domain/ArteInfantil.Domain.csproj" />
+  <Project Path="ArteInfantil.Infrastructure/ArteInfantil.Infrastructure.csproj" />
+</Solution>
