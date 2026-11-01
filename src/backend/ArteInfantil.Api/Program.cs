@@ -1,34 +1,48 @@
+using ArteInfantil.Application;
+using ArteInfantil.Infrastructure;
+using Microsoft.AspNetCore.Identity;
+using Microsoft.EntityFrameworkCore;
 
-namespace ArteInfantil.Api
-{
-    public class Program
+var builder = WebApplication.CreateBuilder(args);
+
+var connectionString = builder.Configuration.GetConnectionString("FamilyDatabase")
+    ?? throw new InvalidOperationException("Falta configurar la conexión FamilyDatabase.");
+
+builder.Services.AddDbContext<FamilyDbContext>(options => options.UseSqlServer(connectionString));
+builder.Services.AddScoped<IChildProfileRepository, ChildProfileRepository>();
+builder.Services.AddSingleton(TimeProvider.System);
+
+builder.Services.AddIdentityCore<FamilyAccount>(options =>
     {
-        public static void Main(string[] args)
-        {
-            var builder = WebApplication.CreateBuilder(args);
+        options.User.RequireUniqueEmail = true;
+        options.Password.RequiredLength = 12;
+    })
+    .AddEntityFrameworkStores<FamilyDbContext>()
+    .AddSignInManager();
 
-            // Add services to the container.
+builder.Services.AddAuthentication(IdentityConstants.ApplicationScheme)
+    .AddIdentityCookies();
+builder.Services.ConfigureApplicationCookie(options =>
+{
+    options.Cookie.Name = "ArteInfantil.Session";
+    options.Cookie.HttpOnly = true;
+    options.Cookie.SameSite = SameSiteMode.Strict;
+    options.Cookie.SecurePolicy = CookieSecurePolicy.Always;
+});
 
-            builder.Services.AddControllers();
-            // Learn more about configuring OpenAPI at https://aka.ms/aspnet/openapi
-            builder.Services.AddOpenApi();
+builder.Services.AddAuthorization();
+builder.Services.AddControllers();
+builder.Services.AddOpenApi();
 
-            var app = builder.Build();
+var app = builder.Build();
 
-            // Configure the HTTP request pipeline.
-            if (app.Environment.IsDevelopment())
-            {
-                app.MapOpenApi();
-            }
-
-            app.UseHttpsRedirection();
-
-            app.UseAuthorization();
-
-
-            app.MapControllers();
-
-            app.Run();
-        }
-    }
+if (app.Environment.IsDevelopment())
+{
+    app.MapOpenApi();
 }
+
+app.UseHttpsRedirection();
+app.UseAuthentication();
+app.UseAuthorization();
+app.MapControllers();
+app.Run();

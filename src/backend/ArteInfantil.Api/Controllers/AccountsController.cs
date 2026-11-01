@@ -1,0 +1,69 @@
+using System.ComponentModel.DataAnnotations;
+using ArteInfantil.Infrastructure;
+using Microsoft.AspNetCore.Authorization;
+using Microsoft.AspNetCore.Identity;
+using Microsoft.AspNetCore.Mvc;
+
+namespace ArteInfantil.Api.Controllers;
+
+[ApiController]
+[Route("api/account")]
+public sealed class AccountsController(
+    UserManager<FamilyAccount> accounts,
+    SignInManager<FamilyAccount> signInManager) : ControllerBase
+{
+    [HttpPost("register")]
+    public async Task<IActionResult> Register(Credentials request)
+    {
+        var email = request.Email.Trim();
+        var account = new FamilyAccount { UserName = email, Email = email };
+        var result = await accounts.CreateAsync(account, request.Password);
+        if (!result.Succeeded)
+        {
+            foreach (var error in result.Errors)
+            {
+                ModelState.AddModelError(nameof(Credentials), error.Description);
+            }
+
+            return ValidationProblem(ModelState);
+        }
+
+        return StatusCode(StatusCodes.Status201Created);
+    }
+
+    [HttpPost("login")]
+    public async Task<IActionResult> Login(Credentials request)
+    {
+        var result = await signInManager.PasswordSignInAsync(
+            request.Email.Trim(), request.Password, isPersistent: false, lockoutOnFailure: true);
+
+        return result.Succeeded ? NoContent() : Unauthorized();
+    }
+
+    [Authorize]
+    [HttpGet("session")]
+    public async Task<ActionResult<SessionDetails>> Session()
+    {
+        var account = await accounts.GetUserAsync(User);
+        if (account?.Email is null)
+        {
+            return Unauthorized();
+        }
+
+        return new SessionDetails(account.Email);
+    }
+
+    [Authorize]
+    [HttpPost("logout")]
+    public async Task<IActionResult> Logout()
+    {
+        await signInManager.SignOutAsync();
+        return NoContent();
+    }
+
+    public sealed record Credentials(
+        [Required, EmailAddress, StringLength(256)] string Email,
+        [Required, StringLength(128)] string Password);
+
+    public sealed record SessionDetails(string Email);
+}
