@@ -1,4 +1,4 @@
-using ArteInfantil.Domain;
+﻿using ArteInfantil.Domain;
 using Microsoft.AspNetCore.Identity.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore;
 
@@ -8,6 +8,9 @@ public sealed class FamilyDbContext(DbContextOptions<FamilyDbContext> options)
     : IdentityUserContext<FamilyAccount, Guid>(options)
 {
     public DbSet<ChildProfile> ChildProfiles => Set<ChildProfile>();
+
+    public DbSet<Artwork> Artworks => Set<Artwork>();
+    public DbSet<ArtworkPhoto> ArtworkPhotos => Set<ArtworkPhoto>();
 
     protected override void OnModelCreating(ModelBuilder builder)
     {
@@ -19,6 +22,35 @@ public sealed class FamilyDbContext(DbContextOptions<FamilyDbContext> options)
             profiles.HasOne<FamilyAccount>()
                 .WithMany()
                 .HasForeignKey(profile => profile.OwnerId);
+        });
+
+        builder.Entity<Artwork>(artworks =>
+        {
+            artworks.ToTable(table => table.HasCheckConstraint(
+                "CK_Artworks_OriginalStatus", "[OriginalStatus] IN (1, 2, 3)"));
+            artworks.Property(artwork => artwork.Title).HasMaxLength(Artwork.TitleMaxLength).IsRequired();
+            artworks.Property(artwork => artwork.Description).HasMaxLength(Artwork.DescriptionMaxLength);
+            artworks.Property(artwork => artwork.OriginalStatus).HasConversion<byte>();
+            artworks.HasOne<ChildProfile>()
+                .WithMany()
+                .HasForeignKey(artwork => artwork.ChildProfileId)
+                .OnDelete(DeleteBehavior.Restrict);
+        });
+
+        builder.Entity<ArtworkPhoto>(photos =>
+        {
+            photos.ToTable(table =>
+            {
+                table.HasCheckConstraint("CK_ArtworkPhotos_MediaType", "[MediaType] IN ('image/jpeg', 'image/png')");
+                table.HasCheckConstraint("CK_ArtworkPhotos_Dimensions", "[PixelWidth] > 0 AND [PixelHeight] > 0");
+            });
+
+            photos.Property(photo => photo.StorageKey).HasMaxLength(ArtworkPhoto.StorageKeyMaxLength).IsRequired();
+            photos.Property(photo => photo.MediaType).HasMaxLength(32).IsRequired();
+            photos.HasIndex(photo => photo.StorageKey).IsUnique();
+            photos.HasOne<Artwork>()
+                .WithOne()
+                .HasForeignKey<ArtworkPhoto>(photo => photo.ArtworkId);
         });
     }
 }

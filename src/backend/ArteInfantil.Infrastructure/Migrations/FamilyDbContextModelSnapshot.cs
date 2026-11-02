@@ -22,6 +22,81 @@ namespace ArteInfantil.Infrastructure.Migrations
 
             SqlServerModelBuilderExtensions.UseIdentityColumns(modelBuilder);
 
+            modelBuilder.Entity("ArteInfantil.Domain.Artwork", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<Guid>("ChildProfileId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<DateOnly>("CreationDate")
+                        .HasColumnType("date");
+
+                    b.Property<string>("Description")
+                        .HasMaxLength(1000)
+                        .HasColumnType("nvarchar(1000)");
+
+                    b.Property<byte>("OriginalStatus")
+                        .HasColumnType("tinyint");
+
+                    b.Property<string>("Title")
+                        .IsRequired()
+                        .HasMaxLength(150)
+                        .HasColumnType("nvarchar(150)");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("ChildProfileId");
+
+                    b.ToTable("Artworks", t =>
+                        {
+                            t.HasCheckConstraint("CK_Artworks_OriginalStatus", "[OriginalStatus] IN (1, 2, 3)");
+                        });
+                });
+
+            modelBuilder.Entity("ArteInfantil.Domain.ArtworkPhoto", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<Guid>("ArtworkId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<string>("MediaType")
+                        .IsRequired()
+                        .HasMaxLength(32)
+                        .HasColumnType("nvarchar(32)");
+
+                    b.Property<int>("PixelHeight")
+                        .HasColumnType("int");
+
+                    b.Property<int>("PixelWidth")
+                        .HasColumnType("int");
+
+                    b.Property<string>("StorageKey")
+                        .IsRequired()
+                        .HasMaxLength(256)
+                        .HasColumnType("nvarchar(256)");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("ArtworkId")
+                        .IsUnique();
+
+                    b.HasIndex("StorageKey")
+                        .IsUnique();
+
+                    b.ToTable("ArtworkPhotos", t =>
+                        {
+                            t.HasCheckConstraint("CK_ArtworkPhotos_Dimensions", "[PixelWidth] > 0 AND [PixelHeight] > 0");
+
+                            t.HasCheckConstraint("CK_ArtworkPhotos_MediaType", "[MediaType] IN ('image/jpeg', 'image/png')");
+                        });
+                });
+
             modelBuilder.Entity("ArteInfantil.Domain.ChildProfile", b =>
                 {
                     b.Property<Guid>("Id")
@@ -174,6 +249,24 @@ namespace ArteInfantil.Infrastructure.Migrations
                     b.HasKey("UserId", "LoginProvider", "Name");
 
                     b.ToTable("AspNetUserTokens", (string)null);
+                });
+
+            modelBuilder.Entity("ArteInfantil.Domain.Artwork", b =>
+                {
+                    b.HasOne("ArteInfantil.Domain.ChildProfile", null)
+                        .WithMany()
+                        .HasForeignKey("ChildProfileId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+                });
+
+            modelBuilder.Entity("ArteInfantil.Domain.ArtworkPhoto", b =>
+                {
+                    b.HasOne("ArteInfantil.Domain.Artwork", null)
+                        .WithOne()
+                        .HasForeignKey("ArteInfantil.Domain.ArtworkPhoto", "ArtworkId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
                 });
 
             modelBuilder.Entity("ArteInfantil.Domain.ChildProfile", b =>
