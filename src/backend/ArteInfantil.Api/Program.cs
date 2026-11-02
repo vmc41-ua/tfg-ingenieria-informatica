@@ -1,4 +1,4 @@
-using ArteInfantil.Application;
+﻿using ArteInfantil.Application;
 using ArteInfantil.Infrastructure;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.EntityFrameworkCore;
@@ -10,6 +10,7 @@ var connectionString = builder.Configuration.GetConnectionString("FamilyDatabase
 
 builder.Services.AddDbContext<FamilyDbContext>(options => options.UseSqlServer(connectionString));
 builder.Services.AddScoped<IChildProfileRepository, ChildProfileRepository>();
+builder.Services.AddScoped<IArtworkRepository, ArtworkRepository>();
 builder.Services.AddSingleton(TimeProvider.System);
 
 builder.Services.AddIdentityCore<FamilyAccount>(options =>
