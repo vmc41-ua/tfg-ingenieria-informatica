@@ -1,0 +1,176 @@
+﻿using System.ComponentModel.DataAnnotations;
+using System.Security.Claims;
+using ArteInfantil.Application;
+using ArteInfantil.Domain;
+using Microsoft.AspNetCore.Authorization;
+using Microsoft.AspNetCore.Mvc;
+using SkiaSharp;
+
+namespace ArteInfantil.Api.Controllers;
+
+[ApiController]
+[Authorize]
+[Route("api/artworks")]
+public sealed class ArtworksController(
+    IArtworkRepository artworks,
+    IChildProfileRepository profiles,
+    IArtworkPhotoStorage storage,
+    TimeProvider clock) : ControllerBase
+{
+    private Guid OwnerId => Guid.Parse(User.FindFirstValue(ClaimTypes.NameIdentifier)!);
+
+    [HttpGet]
+    public async Task<ActionResult<IReadOnlyList<ArtworkDetails>>> List(CancellationToken cancellationToken)
+    {
+        var entries = await artworks.ListAsync(OwnerId, cancellationToken);
+        return entries.Select(ArtworkDetails.From).ToArray();
+    }
+
+    [HttpGet("{id:guid}")]
+    public async Task<ActionResult<ArtworkDetails>> Get(Guid id, CancellationToken cancellationToken)
+    {
+        var entry = await artworks.FindAsync(OwnerId, id, cancellationToken);
+        return entry is null ? NotFound() : ArtworkDetails.From(entry);
+    }
+
+    [HttpGet("{id:guid}/photo")]
+    public async Task<IActionResult> Photo(Guid id, CancellationToken cancellationToken)
+    {
+        var entry = await artworks.FindAsync(OwnerId, id, cancellationToken);
+        if (entry is null)
+        {
+            return NotFound();
+        }
+
+        var stream = storage.OpenRead(entry.Photo.StorageKey);
+        Response.Headers.CacheControl = "private, no-store";
+        Response.Headers.XContentTypeOptions = "nosniff";
+        return stream is null ? NotFound() : File(stream, entry.Photo.MediaType);
+    }
+
+    [HttpPost]
+    [RequestSizeLimit(IArtworkPhotoStorage.MaxPhotoBytes + 65536)]
+    [RequestFormLimits(MultipartBodyLengthLimit = IArtworkPhotoStorage.MaxPhotoBytes + 65536)]
+    public async Task<ActionResult<ArtworkDetails>> Create(
+        [FromForm] ArtworkUpload request, CancellationToken cancellationToken)
+    {
+        var ownerId = OwnerId;
+        var profile = await profiles.FindAsync(ownerId, request.ChildProfileId, cancellationToken);
+        if (profile is null)
+        {
+            return NotFound();
+        }
+
+        var today = DateOnly.FromDateTime(clock.GetUtcNow().UtcDateTime);
+        if (request.CreationDate < profile.BirthDate || request.CreationDate > today)
+        {
+            ModelState.AddModelError(nameof(request.CreationDate), "La fecha debe estar entre el nacimiento y hoy.");
+        }
+
+        if (request.Photo.Length == 0 || request.Photo.Length > IArtworkPhotoStorage.MaxPhotoBytes)
+        {
+            ModelState.AddModelError(nameof(request.Photo), "La fotografía debe ocupar entre 1 byte y 10 MiB.");
+        }
+
+        if (!ModelState.IsValid)
+        {
+            return ValidationProblem(ModelState);
+        }
+
+        await using var upload = request.Photo.OpenReadStream();
+        var image = await ReadPhotoAsync(upload, cancellationToken);
+        if (image is null)
+        {
+            ModelState.AddModelError(nameof(request.Photo), "Se admiten fotografías JPEG o PNG válidas de hasta 40 megapíxeles.");
+            return ValidationProblem(ModelState);
+        }
+
+        var (mediaType, width, height) = image.Value;
+
+        var artwork = new Artwork(
+            profile.Id, request.Title, request.Description, request.CreationDate!.Value, request.OriginalStatus!.Value);
+        upload.Position = 0;
+        var storageKey = await storage.SaveAsync(upload, mediaType, cancellationToken);
+        var photo = new ArtworkPhoto(artwork.Id, storageKey, mediaType, width, height);
+        bool saved;
+
+        try
+        {
+            saved = await artworks.AddAsync(ownerId, artwork, photo, CancellationToken.None);
+        }
+        catch
+        {
+            storage.Delete(storageKey);
+            throw;
+        }
+
+        if (!saved)
+        {
+            storage.Delete(storageKey);
+            return NotFound();
+        }
+
+        return CreatedAtAction(nameof(Get), new { id = artwork.Id }, ArtworkDetails.From(new ArtworkEntry(artwork, photo)));
+    }
+
+    private static async Task<(string MediaType, int Width, int Height)?> ReadPhotoAsync(
+        Stream upload, CancellationToken cancellationToken)
+    {
+        using var buffer = new MemoryStream();
+        await upload.CopyToAsync(buffer, cancellationToken);
+        using var data = SKData.CreateCopy(buffer.ToArray());
+        using var codec = SKCodec.Create(data);
+        if (codec is null || codec.EncodedFormat is not (SKEncodedImageFormat.Jpeg or SKEncodedImageFormat.Png))
+        {
+            return null;
+        }
+
+        var width = codec.Info.Width;
+        var height = codec.Info.Height;
+        if (width <= 0 || height <= 0 || (long)width * height > 40_000_000)
+        {
+            return null;
+        }
+
+        cancellationToken.ThrowIfCancellationRequested();
+        var imageInfo = new SKImageInfo(width, height, SKColorType.Rgba8888, SKAlphaType.Premul);
+        using var bitmap = new SKBitmap(imageInfo);
+        if (codec.GetPixels(imageInfo, bitmap.GetPixels()) != SKCodecResult.Success)
+        {
+            return null;
+        }
+
+        var mediaType = codec.EncodedFormat == SKEncodedImageFormat.Jpeg ? "image/jpeg" : "image/png";
+        return (mediaType, width, height);
+    }
+
+    public sealed class ArtworkUpload
+    {
+        public Guid ChildProfileId { get; set; }
+
+        [Required, StringLength(Artwork.TitleMaxLength)]
+        public string Title { get; set; } = string.Empty;
+
+        [StringLength(Artwork.DescriptionMaxLength)]
+        public string? Description { get; set; }
+
+        [Required]
+        public DateOnly? CreationDate { get; set; }
+
+        [Required, EnumDataType(typeof(OriginalStatus))]
+        public OriginalStatus? OriginalStatus { get; set; }
+
+        [Required]
+        public IFormFile Photo { get; set; } = null!;
+    }
+
+    public sealed record ArtworkDetails(
+        Guid Id, Guid ChildProfileId, string Title, string? Description,
+        DateOnly CreationDate, OriginalStatus OriginalStatus, string PhotoUrl)
+    {
+        public static ArtworkDetails From(ArtworkEntry entry) => new(
+            entry.Artwork.Id, entry.Artwork.ChildProfileId, entry.Artwork.Title,
+            entry.Artwork.Description, entry.Artwork.CreationDate, entry.Artwork.OriginalStatus,
+            $"/api/artworks/{entry.Artwork.Id}/photo");
+    }
+}

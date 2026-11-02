@@ -8,15 +8,25 @@ public sealed class ArtworkRepository(FamilyDbContext db) : IArtworkRepository
 {
     public async Task<IReadOnlyList<ArtworkEntry>> ListAsync(Guid ownerId, CancellationToken cancellationToken)
     {
-        return await QueryByOwner(ownerId)
-            .AsNoTracking()
-            .OrderByDescending(entry => entry.Artwork.CreationDate)
-            .ThenBy(entry => entry.Artwork.Id)
-            .ToListAsync(cancellationToken);
+        var entries =
+            from artwork in QueryByOwner(ownerId).AsNoTracking()
+            join photo in db.ArtworkPhotos on artwork.Id equals photo.ArtworkId
+            orderby artwork.CreationDate descending, artwork.Id
+            select new ArtworkEntry(artwork, photo);
+
+        return await entries.ToListAsync(cancellationToken);
     }
 
-    public Task<ArtworkEntry?> FindAsync(Guid ownerId, Guid artworkId, CancellationToken cancellationToken) =>
-        QueryByOwner(ownerId).SingleOrDefaultAsync(entry => entry.Artwork.Id == artworkId, cancellationToken);
+    public Task<ArtworkEntry?> FindAsync(Guid ownerId, Guid artworkId, CancellationToken cancellationToken)
+    {
+        var entries =
+            from artwork in QueryByOwner(ownerId)
+            join photo in db.ArtworkPhotos on artwork.Id equals photo.ArtworkId
+            where artwork.Id == artworkId
+            select new ArtworkEntry(artwork, photo);
+
+        return entries.SingleOrDefaultAsync(cancellationToken);
+    }
 
     public async Task<bool> AddAsync(Guid ownerId, Artwork artwork, ArtworkPhoto photo, CancellationToken cancellationToken)
     {
@@ -43,10 +53,9 @@ public sealed class ArtworkRepository(FamilyDbContext db) : IArtworkRepository
     public Task SaveChangesAsync(CancellationToken cancellationToken) =>
         db.SaveChangesAsync(cancellationToken);
 
-    private IQueryable<ArtworkEntry> QueryByOwner(Guid ownerId) =>
+    private IQueryable<Artwork> QueryByOwner(Guid ownerId) =>
         from artwork in db.Artworks
         join profile in db.ChildProfiles on artwork.ChildProfileId equals profile.Id
-        join photo in db.ArtworkPhotos on artwork.Id equals photo.ArtworkId
         where profile.OwnerId == ownerId
-        select new ArtworkEntry(artwork, photo);
+        select artwork;
 }
