@@ -1,7 +1,52 @@
-﻿* {
-  box-sizing: border-box;
+﻿:root {
+  color-scheme: light;
+  --paper: #f6f5f2;
+  --white: #ffffff;
+  --ink: #34383a;
+  --muted: #686d6d;
+  --accent: #575c5e;
+  --accent-dark: #414749;
+  --line: #ddded9;
+  --violet: #ece5f6;
+  --peach: #ffe0cf;
+  --display: Georgia, "Instrument Serif", serif;
+  --body: "Segoe UI", "Aptos", system-ui, sans-serif;
 }
 
-body {
-  margin: 0;
+*, *::before, *::after { box-sizing: border-box; }
+body { margin: 0; background: var(--paper); color: var(--ink); font-family: var(--body); }
+button, input, select, textarea { font: inherit; }
+button { cursor: pointer; }
+button:disabled { cursor: wait; opacity: .65; }
+:focus-visible { outline: 3px solid #795999; outline-offset: 3px; }
+h1, h2, p { margin: 0; }
+h1, h2 { font-family: var(--display); font-weight: 500; }
+h1 { font-size: clamp(2.6rem, 6vw, 4.7rem); line-height: .98; letter-spacing: -.055em; }
+h2 { font-size: 1.65rem; letter-spacing: -.025em; }
+p { line-height: 1.6; }
+img { display: block; max-width: 100%; }
+
+.brand {
+  display: inline-flex;
+  align-items: center;
+  gap: .65rem;
+  font: 600 1.85rem/1 var(--display);
+  letter-spacing: -.045em;
 }
+.brand img { width: 2.5rem; height: 3.75rem; object-fit: contain; flex-shrink: 0; }
+.brand img, .paper-front img { transform: scaleX(-1); }
+.button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: .35rem;
+  border: 1px solid transparent;
+  border-radius: 999px;
+  min-height: 2.85rem;
+  padding: .55rem 1.1rem;
+  font-weight: 650;
+}
+.primary { background: var(--accent); color: white; }
+.primary:hover { background: var(--accent-dark); }
+.secondary { background: var(--white); color: var(--ink); border-color: var(--line); }
+.secondary:hover { border-color: var(--accent); }
