@@ -1,4 +1,4 @@
-using System.ComponentModel.DataAnnotations;
+﻿using System.ComponentModel.DataAnnotations;
 using ArteInfantil.Infrastructure;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Identity;
@@ -20,7 +20,7 @@ public sealed class AccountsController(
         var result = await accounts.CreateAsync(account, request.Password);
         if (!result.Succeeded)
         {
-            foreach (var error in result.Errors)
+            foreach (var error in result.Errors.DistinctBy(error => error.Description))
             {
                 ModelState.AddModelError(nameof(Credentials), error.Description);
             }
@@ -62,8 +62,8 @@ public sealed class AccountsController(
     }
 
     public sealed record Credentials(
-        [Required, EmailAddress, StringLength(256)] string Email,
-        [Required, StringLength(128)] string Password);
+        [Required(ErrorMessage = "Introduce tu correo electrónico."), EmailAddress(ErrorMessage = "Introduce un correo electrónico válido."), StringLength(256, ErrorMessage = "El correo electrónico no puede superar los 256 caracteres.")] string Email,
+        [Required(ErrorMessage = "Introduce tu contraseña."), StringLength(128, ErrorMessage = "La contraseña no puede superar los 128 caracteres.")] string Password);
 
     public sealed record SessionDetails(string Email);
 }

@@ -21,6 +21,7 @@ builder.Services.AddIdentityCore<FamilyAccount>(options =>
         options.User.RequireUniqueEmail = true;
         options.Password.RequiredLength = 12;
     })
+    .AddErrorDescriber<ArteInfantil.Api.SpanishIdentityErrorDescriber>()
     .AddEntityFrameworkStores<FamilyDbContext>()
     .AddSignInManager();
 
