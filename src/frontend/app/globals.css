@@ -50,3 +50,6 @@ img { display: block; max-width: 100%; }
 .primary:hover { background: var(--accent-dark); }
 .secondary { background: var(--white); color: var(--ink); border-color: var(--line); }
 .secondary:hover { border-color: var(--accent); }
+.validated-field { display: grid; gap: .38rem; min-width: 0; }
+.field-error { color: #8b3545; font-size: .88rem; line-height: 1.4; }
+input[aria-invalid="true"], select[aria-invalid="true"], textarea[aria-invalid="true"] { border-color: #b15a68; }
