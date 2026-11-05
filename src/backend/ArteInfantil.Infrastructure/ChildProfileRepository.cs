@@ -1,6 +1,7 @@
-using ArteInfantil.Application;
+﻿using ArteInfantil.Application;
 using ArteInfantil.Domain;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.EntityFrameworkCore.Storage;
 
 namespace ArteInfantil.Infrastructure;
 
@@ -22,6 +23,47 @@ public sealed class ChildProfileRepository(FamilyDbContext db) : IChildProfileRe
             profile => profile.OwnerId == ownerId && profile.Id == id, cancellationToken);
     }
 
+    public async Task<ProfileChangeResult> UpdateAsync(Guid ownerId, Guid id, string name, DateOnly birthDate, CancellationToken cancellationToken)
+    {
+        await using IDbContextTransaction transaction = await db.Database.BeginTransactionAsync(cancellationToken);
+        await ChildProfileLock.AcquireAsync(db, id, cancellationToken);
+        ChildProfile? profile = await FindAsync(ownerId, id, cancellationToken);
+        if (profile is null)
+        {
+            return ProfileChangeResult.NotFound;
+        }
+
+        if (await db.Artworks.AnyAsync(artwork => artwork.ChildProfileId == id && artwork.CreationDate < birthDate, cancellationToken))
+        {
+            return ProfileChangeResult.BirthDateAfterArtwork;
+        }
+
+        profile.Update(name, birthDate);
+        await db.SaveChangesAsync(cancellationToken);
+        await transaction.CommitAsync(cancellationToken);
+        return ProfileChangeResult.Saved;
+    }
+
+    public async Task<ProfileChangeResult> DeleteEmptyAsync(Guid ownerId, Guid id, CancellationToken cancellationToken)
+    {
+        await using IDbContextTransaction transaction = await db.Database.BeginTransactionAsync(cancellationToken);
+        await ChildProfileLock.AcquireAsync(db, id, cancellationToken);
+        ChildProfile? profile = await FindAsync(ownerId, id, cancellationToken);
+        if (profile is null)
+        {
+            return ProfileChangeResult.NotFound;
+        }
+
+        if (await db.Artworks.AnyAsync(artwork => artwork.ChildProfileId == id, cancellationToken))
+        {
+            return ProfileChangeResult.ContainsArtworks;
+        }
+
+        db.ChildProfiles.Remove(profile);
+        await db.SaveChangesAsync(cancellationToken);
+        await transaction.CommitAsync(cancellationToken);
+        return ProfileChangeResult.Saved;
+    }
     public void Add(ChildProfile profile) => db.ChildProfiles.Add(profile);
 
     public void Remove(ChildProfile profile) => db.ChildProfiles.Remove(profile);

@@ -1,4 +1,4 @@
-using System.ComponentModel.DataAnnotations;
+﻿using System.ComponentModel.DataAnnotations;
 using System.Security.Claims;
 using ArteInfantil.Application;
 using ArteInfantil.Domain;
@@ -48,34 +48,48 @@ public sealed class ChildProfilesController(
     [HttpPut("{id:guid}")]
     public async Task<IActionResult> Update(Guid id, ProfileInput request, CancellationToken cancellationToken)
     {
-        var profile = await profiles.FindAsync(OwnerId, id, cancellationToken);
-        if (profile is null)
-        {
-            return NotFound();
-        }
-
         if (!IsValidBirthDate(request.BirthDate))
         {
             return ValidationProblem(ModelState);
         }
 
-        profile.Update(request.Name.Trim(), request.BirthDate!.Value);
-        await profiles.SaveChangesAsync(cancellationToken);
-        return NoContent();
+        try
+        {
+            ProfileChangeResult result = await profiles.UpdateAsync(OwnerId, id, request.Name.Trim(), request.BirthDate!.Value, cancellationToken);
+            if (result == ProfileChangeResult.NotFound)
+            {
+                return NotFound();
+            }
+
+            if (result == ProfileChangeResult.BirthDateAfterArtwork)
+            {
+                ModelState.AddModelError(nameof(request.BirthDate), "La fecha de nacimiento no puede ser posterior a una de las obras guardadas. Revisa primero sus fechas.");
+                return ValidationProblem(ModelState);
+            }
+            return NoContent();
+        }
+        catch (TimeoutException) { return Problem(statusCode: 409, title: "Otro cambio del perfil sigue en curso. Inténtalo de nuevo."); }
     }
 
     [HttpDelete("{id:guid}")]
     public async Task<IActionResult> Delete(Guid id, CancellationToken cancellationToken)
     {
-        var profile = await profiles.FindAsync(OwnerId, id, cancellationToken);
-        if (profile is null)
+        try
         {
-            return NotFound();
-        }
+            ProfileChangeResult result = await profiles.DeleteEmptyAsync(OwnerId, id, cancellationToken);
+            if (result == ProfileChangeResult.NotFound)
+            {
+                return NotFound();
+            }
 
-        profiles.Remove(profile);
-        await profiles.SaveChangesAsync(cancellationToken);
-        return NoContent();
+            if (result == ProfileChangeResult.ContainsArtworks)
+            {
+                return Problem(statusCode: 409, title: "El perfil tiene obras guardadas. Elimina sus obras antes de borrar el perfil.");
+            }
+
+            return NoContent();
+        }
+        catch (TimeoutException) { return Problem(statusCode: 409, title: "Otro cambio del perfil sigue en curso. Inténtalo de nuevo."); }
     }
 
     private bool IsValidBirthDate(DateOnly? birthDate)
