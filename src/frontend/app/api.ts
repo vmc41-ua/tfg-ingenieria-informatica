@@ -27,3 +27,9 @@ export async function api<T = void>(path: string, method = "GET", data?: FormDat
 
   return response.json();
 }
+
+export function localDate() {
+  const today = new Date();
+  const local = new Date(today.getTime() - today.getTimezoneOffset() * 60_000);
+  return local.toISOString().slice(0, 10);
+}
