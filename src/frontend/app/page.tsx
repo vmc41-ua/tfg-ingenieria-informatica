@@ -10,6 +10,7 @@ import logo from "../../../assets/branding/logo-oficial.png";
 export default function Home() {
   const [email, setEmail] = useState<string | null | undefined>();
   const [registering, setRegistering] = useState(false);
+  const [accessErrors, setAccessErrors] = useState<Record<string, string>>({});
   const [profiles, setProfiles] = useState<Profile[]>([]);
   const [editing, setEditing] = useState<Profile | null>(null);
   const [formOpen, setFormOpen] = useState(false);
@@ -66,20 +67,36 @@ export default function Home() {
         setEmail(null);
         setProfiles([]);
         setError("La sesión ha terminado. Vuelve a entrar.");
-      } else setError(reason instanceof ApiError && [400, 409].includes(reason.status) ? reason.message : fallback);
+      } else setError(reason instanceof ApiError && [400, 409].includes(reason.status) ? reason.message : typeof fallback === "function" ? fallback(reason) : fallback);
     } finally { setBusy(false); }
   }
 
   function signIn(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    const fields = new FormData(event.currentTarget);
+    const form = event.currentTarget;
+    const nextErrors: Record<string, string> = {};
+    for (const name of ["email", "password"]) {
+      const input = form.elements.namedItem(name) as HTMLInputElement;
+      const message = accessFieldError(input, registering);
+      if (message) nextErrors[name] = message;
+    }
+    setAccessErrors(nextErrors);
+    if (Object.keys(nextErrors).length) {
+      (form.elements.namedItem(Object.keys(nextErrors)[0]) as HTMLInputElement).focus();
+      return;
+    }
+    const fields = new FormData(form);
     const credentials = { email: String(fields.get("email")), password: String(fields.get("password")) };
     void perform(async () => {
       if (registering) await api("/account/register", "POST", credentials);
       await api("/account/login", "POST", credentials);
       const session = await api<{ email: string }>("/account/session");
       setEmail(session.email);
-    }, registering ? "No se pudo crear tu cuenta." : "No se pudo iniciar sesión. Revisa el correo y la contraseña.");
+    }, reason => {
+      if (reason instanceof ApiError && reason.status === 401) return "El correo o la contraseña no son correctos.";
+      if (!(reason instanceof ApiError)) return "No se pudo conectar. Comprueba tu conexión e inténtalo de nuevo.";
+      return registering ? "No se pudo crear tu cuenta. Inténtalo de nuevo más tarde." : "No se pudo iniciar sesión. Inténtalo de nuevo más tarde.";
+    });
   }
 
   function navigate(showForm: boolean, profile: Profile | null = null) {
@@ -138,14 +155,20 @@ export default function Home() {
       </section>
       <section className="welcome-form">
         <h2>{registering ? "Crea tu cuenta" : "Entra en Recuerdos"}</h2>
-        <ValidatedForm onSubmit={signIn} className="form-grid">
-          <Field>Correo electrónico<input name="email" type="email" autoComplete="email" required maxLength={256} /></Field>
-          <Field>Contraseña<input name="password" type="password" autoComplete={registering ? "new-password" : "current-password"} minLength={registering ? 12 : undefined} maxLength={128} required /></Field>
-          {registering && <p className="hint">Al menos 12 caracteres, con mayúscula, minúscula, número y símbolo.</p>}
-          {error && <p className="message error" role="alert">{error}</p>}
-          <button className="button primary" disabled={busy}>{busy ? "Un momento…" : registering ? "Crear cuenta" : "Entrar"}</button>
-        </ValidatedForm>
-        <button type="button" className="text-button" disabled={busy} onClick={() => { setRegistering(!registering); setError(""); }}>{registering ? "Ya tengo cuenta" : "Crear una cuenta"}</button>
+          <form noValidate onSubmit={signIn} className="form-grid" onInput={event => {
+            const input = event.target as HTMLInputElement;
+            if (accessErrors[input.name]) setAccessErrors(current => ({ ...current, [input.name]: accessFieldError(input, registering) }));
+            setError("");
+          }}>
+            <div className="access-field"><label htmlFor="access-email">Correo electrónico</label><input id="access-email" name="email" type="email" autoComplete="email" required maxLength={256} aria-invalid={Boolean(accessErrors.email)} aria-describedby={accessErrors.email ? "access-email-error" : undefined} />{accessErrors.email && <p id="access-email-error" className="field-error" aria-live="polite">{accessErrors.email}</p>}</div>
+            <div className="access-field"><label htmlFor="access-password">Contraseña</label><input id="access-password" name="password" type="password" autoComplete={registering ? "new-password" : "current-password"} minLength={registering ? 12 : undefined} maxLength={128} required aria-invalid={Boolean(accessErrors.password)} aria-describedby={[registering ? "access-password-hint" : "", accessErrors.password ? "access-password-error" : ""].filter(Boolean).join(" ") || undefined} />{accessErrors.password && <p id="access-password-error" className="field-error" aria-live="polite">{accessErrors.password}</p>}</div>
+            {registering && <p id="access-password-hint" className="hint">Al menos 12 caracteres, con mayúscula, minúscula, número y símbolo.</p>}
+            {error && <p className="message error" role="alert">{error}</p>}
+            <button type="submit" className="button primary" disabled={busy}>
+              {busy ? "Un momento…" : registering ? "Crear cuenta" : "Entrar"}
+            </button>
+          </form>
+        <button type="button" className="text-button" disabled={busy} onClick={() => { setRegistering(!registering); setAccessErrors({}); setError(""); }}>{registering ? "Ya tengo cuenta" : "Crear una cuenta"}</button>
       </section>
     </main>
   );
@@ -192,4 +215,15 @@ export default function Home() {
       </main>
     </>
   );
+}
+
+function accessFieldError(input: HTMLInputElement, registering: boolean) {
+  if (!input.value) return input.name === "email" ? "Escribe tu correo electrónico." : "Escribe tu contraseña.";
+  if (input.name === "email" && input.validity.typeMismatch) return "Escribe un correo válido, como nombre@ejemplo.com.";
+  if (input.value.length > input.maxLength) return "El texto es demasiado largo.";
+  if (input.name === "password" && registering &&
+      (input.value.length < 12 || !/\p{Lu}/u.test(input.value) || !/\p{Ll}/u.test(input.value) || !/\d/.test(input.value) || !/[^\p{L}\p{N}]/u.test(input.value))) {
+    return "Usa al menos 12 caracteres, con mayúscula, minúscula, número y símbolo.";
+  }
+  return "";
 }

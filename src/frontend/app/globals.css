@@ -106,3 +106,8 @@ input, select, textarea { width: 100%; min-width: 0; border: 1px solid var(--lin
 .success { background: #edf3e9; }
 .collection-confirm { display: grid; gap: 1rem; }
 @media (max-width: 680px) { .welcome { grid-template-columns: 1fr; } .welcome-story { display: none; } .header-inner { padding: 1rem; } .section-heading { padding: 1.3rem; } }
+.access-field { display: grid; gap: .38rem; }
+.welcome-form .field-error { color: #8b3545; font-size: .88rem; line-height: 1.4; }
+.welcome-form input[aria-invalid="true"] { border-color: #b15a68; }
+.welcome-form input:autofill { color: var(--ink); }
+.welcome-form input:-webkit-autofill { -webkit-text-fill-color: var(--ink); box-shadow: 0 0 0 1000px var(--white) inset; }
