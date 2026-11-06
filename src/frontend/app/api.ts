@@ -1,4 +1,6 @@
-﻿export class ApiError extends Error {
+﻿export type Profile = { id: string; name: string; birthDate: string };
+
+export class ApiError extends Error {
   constructor(public readonly status: number, message: string) {
     super(message);
   }
