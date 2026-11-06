@@ -3,8 +3,9 @@
 import Image from "next/image";
 import { useEffect, useRef, useState, type FormEvent } from "react";
 import DateField from "./date-field";
+import OutlineIcon from "./outline-icon";
 import { Field, ValidatedForm } from "./form-validation";
-import { api, ApiError, type Profile } from "./api";
+import { api, ApiError, dateLabel, type Artwork, type Profile } from "./api";
 import logo from "../../../assets/branding/logo-oficial.png";
 
 export default function Home() {
@@ -12,6 +13,13 @@ export default function Home() {
   const [registering, setRegistering] = useState(false);
   const [accessErrors, setAccessErrors] = useState<Record<string, string>>({});
   const [profiles, setProfiles] = useState<Profile[]>([]);
+  const [artworks, setArtworks] = useState<Artwork[]>([]);
+  const [panel, setPanel] = useState<"gallery" | "profiles">("gallery");
+  const [search, setSearch] = useState("");
+  const [child, setChild] = useState("");
+  const [status, setStatus] = useState("");
+  const [favoritesOnly, setFavoritesOnly] = useState(false);
+  const [order, setOrder] = useState("recent");
   const [editing, setEditing] = useState<Profile | null>(null);
   const [formOpen, setFormOpen] = useState(false);
   const [confirmProfileDelete, setConfirmProfileDelete] = useState<Profile | null>(null);
@@ -41,13 +49,13 @@ export default function Home() {
     let active = true;
     setLoading(true);
     setLoadFailed(false);
-    api<Profile[]>("/child-profiles").then(
-      result => { if (active) { setProfiles(result); setLoading(false); } },
+    Promise.all([api<Profile[]>("/child-profiles"), api<Artwork[]>("/artworks")]).then(
+      ([savedProfiles, savedArtworks]) => { if (active) { setProfiles(savedProfiles); setArtworks(savedArtworks); setLoading(false); } },
       reason => {
         if (!active) return;
         setLoading(false);
         if (reason instanceof ApiError && reason.status === 401) setEmail(null);
-        else { setLoadFailed(true); setError("No se pudieron cargar los perfiles. Puedes volver a intentarlo."); }
+        else { setLoadFailed(true); setError("No se pudo cargar la galería. Puedes volver a intentarlo."); }
       },
     );
     return () => { active = false; };
@@ -57,7 +65,7 @@ export default function Home() {
     if (formOpen) profileFormHeading.current?.focus();
   }, [formOpen]);
 
-  async function perform(action: () => Promise<void>, fallback: string) {
+  async function perform(action: () => Promise<void>, fallback: string | ((reason: unknown) => string)) {
     setBusy(true);
     setError("");
     setNotice("");
@@ -66,6 +74,7 @@ export default function Home() {
       if (reason instanceof ApiError && reason.status === 401 && email) {
         setEmail(null);
         setProfiles([]);
+        setArtworks([]);
         setError("La sesión ha terminado. Vuelve a entrar.");
       } else setError(reason instanceof ApiError && [400, 409].includes(reason.status) ? reason.message : typeof fallback === "function" ? fallback(reason) : fallback);
     } finally { setBusy(false); }
@@ -100,6 +109,7 @@ export default function Home() {
   }
 
   function navigate(showForm: boolean, profile: Profile | null = null) {
+    setPanel("profiles");
     setFormOpen(showForm);
     setEditing(profile);
     setConfirmProfileDelete(null);
@@ -139,8 +149,27 @@ export default function Home() {
       await api("/account/logout", "POST");
       setEmail(null);
       setProfiles([]);
+      setArtworks([]);
       navigate(false);
     }, "No se pudo cerrar la sesión.");
+  }
+
+  const profileById = new Map(profiles.map(profile => [profile.id, profile]));
+  const words = normalizeSearch(search).trim().split(/\s+/).filter(Boolean);
+  const filtered = artworks.filter(artwork => {
+    const content = normalizeSearch(`${artwork.title} ${artwork.description ?? ""} ${(artwork.labels ?? []).join(" ")}`);
+    return (!child || artwork.childProfileId === child) &&
+      (!status || String(artwork.originalStatus) === status) &&
+      (!favoritesOnly || artwork.isFavorite === true) &&
+      words.every(word => content.includes(word));
+  }).sort((a, b) => order === "oldest" ? a.creationDate.localeCompare(b.creationDate) : b.creationDate.localeCompare(a.creationDate));
+
+  function showGallery() {
+    setPanel("gallery");
+    setFormOpen(false);
+    setConfirmProfileDelete(null);
+    setError("");
+    setNotice("");
   }
 
   if (email === undefined) return <main className="workspace"><p role="status">Cargando…</p></main>;
@@ -177,15 +206,51 @@ export default function Home() {
     <>
       <header className="main-header"><div className="header-inner">
         <span className="brand"><Image src={logo} alt="" width={40} height={60} unoptimized priority /><span>Recuerdos</span></span>
-        <nav aria-label="Navegación principal"><button type="button" className="current" disabled={busy} onClick={() => navigate(false)}>Perfiles</button></nav>
+        <nav aria-label="Navegación principal">
+          <button type="button" className={panel === "gallery" ? "current" : ""} disabled={busy} onClick={showGallery}>Galería</button>
+          <button type="button" className={panel === "profiles" ? "current" : ""} disabled={busy} onClick={() => navigate(false)}>Perfiles</button>
+        </nav>
         <button className="text-button logout" disabled={busy} onClick={logout}>Cerrar sesión</button>
       </div></header>
       <main className="workspace">
         {error && <p className="message error" role="alert">{error}</p>}
         {notice && <p className="message success" role="status">{notice}</p>}
-        {loading && <p role="status">Cargando perfiles…</p>}
-        {loadFailed && <button className="button secondary" onClick={() => { setError(""); setLoadVersion(value => value + 1); }}>Volver a cargar los perfiles</button>}
-        {!loading && !loadFailed && !formOpen && <section className="profiles-page" aria-labelledby="profiles-title">
+        {loading && <p role="status">Cargando tu galería…</p>}
+        {loadFailed && <button className="button secondary" onClick={() => { setError(""); setLoadVersion(value => value + 1); }}>Volver a cargar la galería</button>}
+        {!loading && !loadFailed && panel === "gallery" && <section aria-labelledby="gallery-title">
+          <header className="section-heading gallery-heading">
+            <div><h1 id="gallery-title">Nuestra galería</h1><p className="section-intro">Un lugar para volver a sus creaciones.</p></div>
+          </header>
+          {artworks.length > 0 && <section className="gallery-discovery" aria-label="Buscar y filtrar dibujos">
+            <label className="gallery-search"><span className="sr-only">Buscar dibujos</span><svg width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" aria-hidden="true"><circle cx="10.5" cy="10.5" r="6.5" /><path d="m16 16 4 4" /></svg><input type="search" value={search} onChange={event => setSearch(event.target.value)} placeholder="Buscar dibujos" /></label>
+            <div className="discovery-toolbar">
+              <div className="filter-chips" aria-label="Filtros rápidos">
+                <button className="filter-chip" type="button" aria-pressed={!favoritesOnly && !status} onClick={() => { setFavoritesOnly(false); setStatus(""); }}><OutlineIcon name="gallery" /> Todos</button>
+                <button className="filter-chip" type="button" aria-pressed={favoritesOnly} onClick={() => setFavoritesOnly(!favoritesOnly)}><OutlineIcon name="favorite" /> Favoritos</button>
+                <button className="filter-chip" type="button" aria-pressed={status === "1"} onClick={() => setStatus(status === "1" ? "" : "1")}><OutlineIcon name="archive" /> Guardados</button>
+                <button className="filter-chip" type="button" aria-pressed={status === "2"} onClick={() => setStatus(status === "2" ? "" : "2")}><OutlineIcon name="gift" /> Regalados</button>
+                <button className="filter-chip" type="button" aria-pressed={status === "3"} onClick={() => setStatus(status === "3" ? "" : "3")}><OutlineIcon name="trash" /> Retirados</button>
+              </div>
+              <label><span className="sr-only">Orden de la galería</span><select className="gallery-sort" value={order} onChange={event => setOrder(event.target.value)}><option value="recent">Más recientes</option><option value="oldest">Más antiguos</option></select></label>
+            </div>
+            <div className="profile-filters" aria-label="Filtrar por perfil infantil">
+              <span className="filter-caption">PERFILES</span>
+              <button className="filter-chip" type="button" aria-pressed={!child} onClick={() => setChild("")}>Todos los perfiles</button>
+              {profiles.map(profile => <button key={profile.id} className="filter-chip" type="button" aria-pressed={child === profile.id} onClick={() => setChild(child === profile.id ? "" : profile.id)}>{profile.name}</button>)}
+            </div>
+            <div className="discovery-footer"><span aria-live="polite">{filtered.length} {filtered.length === 1 ? "dibujo" : "dibujos"}</span>
+              {(search || child || status || favoritesOnly) && <button className="text-button" type="button" onClick={() => { setSearch(""); setChild(""); setStatus(""); setFavoritesOnly(false); }}>Limpiar filtros</button>}
+            </div>
+          </section>}
+          {filtered.length > 0 ? <ul className="gallery-grid">{filtered.map(artwork => <li key={artwork.id} className="artwork-card">
+            <img src={artwork.thumbnailUrl ?? artwork.photoUrl} alt={artwork.title} loading="lazy" decoding="async" />
+            <div className="card-caption"><h2>{artwork.title}</h2><p>{profileById.get(artwork.childProfileId)?.name} · {dateLabel(artwork.creationDate)}</p></div>
+          </li>)}</ul> : <div className="empty">
+            <h2>{artworks.length ? "No hay obras con esos filtros" : "Tu galería empieza aquí"}</h2>
+            <p>{artworks.length ? "Prueba otra búsqueda o cambia los filtros." : "Aún no hay dibujos guardados."}</p>
+          </div>}
+        </section>}
+        {!loading && !loadFailed && panel === "profiles" && !formOpen && <section className="profiles-page" aria-labelledby="profiles-title">
           <header className="section-heading profiles-heading">
             <h1 id="profiles-title">Nuestros pequeños artistas</h1>
             <button type="button" className="button primary" disabled={busy} onClick={() => navigate(true)}>Añadir perfil</button>
@@ -204,7 +269,7 @@ export default function Home() {
             <div className="actions"><button className="text-button" disabled={busy} onClick={() => deleteProfile(confirmProfileDelete)}>Sí, eliminar perfil</button><button className="text-button" disabled={busy} onClick={() => setConfirmProfileDelete(null)}>Cancelar</button></div>
           </section>}
         </section>}
-        {!loading && !loadFailed && formOpen && <section aria-labelledby="profile-form-title">
+        {!loading && !loadFailed && panel === "profiles" && formOpen && <section aria-labelledby="profile-form-title">
           <header className="section-heading profiles-heading"><h1 id="profile-form-title" ref={profileFormHeading} tabIndex={-1}>{editing ? `Editar perfil de ${editing.name}` : "Añadir perfil"}</h1></header>
           <ValidatedForm key={editing?.id ?? "new"} onSubmit={saveProfile} className="form-grid creation-content">
             <Field>Nombre<input name="name" maxLength={100} defaultValue={editing?.name} required /></Field>
@@ -226,4 +291,7 @@ function accessFieldError(input: HTMLInputElement, registering: boolean) {
     return "Usa al menos 12 caracteres, con mayúscula, minúscula, número y símbolo.";
   }
   return "";
+}
+function normalizeSearch(value: string) {
+  return value.toLocaleLowerCase("es").normalize("NFD").replace(/\p{M}/gu, "");
 }

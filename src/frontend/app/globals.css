@@ -111,3 +111,22 @@ input, select, textarea { width: 100%; min-width: 0; border: 1px solid var(--lin
 .welcome-form input[aria-invalid="true"] { border-color: #b15a68; }
 .welcome-form input:autofill { color: var(--ink); }
 .welcome-form input:-webkit-autofill { -webkit-text-fill-color: var(--ink); box-shadow: 0 0 0 1000px var(--white) inset; }
+.section-intro { color: var(--muted); margin-top: .55rem; }
+.gallery-heading { background: linear-gradient(115deg, var(--violet), #f9eeed 58%, var(--peach)); }
+.gallery-discovery { display: grid; gap: 1rem; margin-bottom: 1.5rem; min-width: 0; }
+.gallery-search { display: flex; align-items: center; gap: .75rem; background: var(--white); border: 1px solid var(--line); border-radius: 999px; padding: .5rem 1rem; }
+.gallery-search input { border: 0; border-radius: 0; padding: .4rem; background: transparent; }
+.gallery-search svg, .filter-chip svg { width: 1.2rem; height: 1.2rem; flex-shrink: 0; }
+.discovery-toolbar { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 1rem; }
+.filter-chips, .profile-filters { display: flex; flex-wrap: wrap; align-items: center; gap: .5rem; min-width: 0; }
+.filter-chip { display: inline-flex; align-items: center; gap: .5rem; padding: .6rem .85rem; border: 1px solid var(--line); border-radius: 999px; background: var(--white); color: var(--ink); }
+.filter-chip[aria-pressed="true"] { background: #7352a3; color: white; border-color: #7352a3; }
+.filter-caption { font-size: .75rem; letter-spacing: .1em; color: var(--muted); }
+.discovery-footer { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: .75rem; color: var(--muted); }
+.gallery-grid { display: grid; grid-template-columns: repeat(auto-fill,minmax(min(100%,15.5rem),1fr)); gap: 1.1rem; list-style: none; padding: 0; margin: 0; }
+.artwork-card { background: var(--white); border: 1px solid var(--line); border-radius: 1rem; overflow: hidden; }
+.artwork-card > img { width: 100%; height: auto; }
+.card-caption { padding: 1rem; overflow-wrap: anywhere; }
+.card-caption h2 { font-size: 1.25rem; }
+.card-caption p { color: var(--muted); font-size: .85rem; margin-top: .5rem; }
+.empty { padding: 2rem 0; }

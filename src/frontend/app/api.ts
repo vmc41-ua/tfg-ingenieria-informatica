@@ -35,3 +35,21 @@ export function localDate() {
   const local = new Date(today.getTime() - today.getTimezoneOffset() * 60_000);
   return local.toISOString().slice(0, 10);
 }
+
+export type Artwork = {
+  id: string;
+  childProfileId: string;
+  title: string;
+  description: string | null;
+  creationDate: string;
+  originalStatus: 1 | 2 | 3;
+  photoUrl: string;
+  thumbnailUrl?: string;
+  labels?: string[];
+  isFavorite?: boolean;
+};
+
+export function dateLabel(date: string) {
+  return new Intl.DateTimeFormat("es-ES", { dateStyle: "long", timeZone: "UTC" })
+    .format(new Date(date + "T00:00:00Z"));
+}
