@@ -130,3 +130,10 @@ input, select, textarea { width: 100%; min-width: 0; border: 1px solid var(--lin
 .card-caption h2 { font-size: 1.25rem; }
 .card-caption p { color: var(--muted); font-size: .85rem; margin-top: .5rem; }
 .empty { padding: 2rem 0; }
+.upload-drop { display: grid; gap: .75rem; padding: 1.5rem; border: 2px dashed #c9b9dd; border-radius: 1rem; background: var(--violet); margin-bottom: 1.5rem; }
+.upload-draft { display: grid; grid-template-columns: minmax(0,.9fr) minmax(0,1.1fr); align-items: start; gap: 1.5rem; min-width: 0; padding: 1.4rem; border: 1px solid var(--line); border-radius: 1rem; background: var(--white); }
+.upload-draft legend { max-width: 100%; overflow-wrap: anywhere; }
+.draft-preview, .draft-details { min-width: 0; }
+.draft-preview img { width: 100%; height: auto; margin-top: .75rem; border-radius: .65rem; }
+.draft-details { display: grid; gap: 1.25rem; }
+.draft-record { border-top: 1px solid var(--line); padding-top: 1.25rem; }

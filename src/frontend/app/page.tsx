@@ -3,6 +3,7 @@
 import Image from "next/image";
 import { useEffect, useRef, useState, type FormEvent } from "react";
 import DateField from "./date-field";
+import ArtworkUpload from "./artwork-upload";
 import OutlineIcon from "./outline-icon";
 import { Field, ValidatedForm } from "./form-validation";
 import { api, ApiError, dateLabel, type Artwork, type Profile } from "./api";
@@ -14,7 +15,7 @@ export default function Home() {
   const [accessErrors, setAccessErrors] = useState<Record<string, string>>({});
   const [profiles, setProfiles] = useState<Profile[]>([]);
   const [artworks, setArtworks] = useState<Artwork[]>([]);
-  const [panel, setPanel] = useState<"gallery" | "profiles">("gallery");
+  const [panel, setPanel] = useState<"gallery" | "profiles" | "upload">("gallery");
   const [search, setSearch] = useState("");
   const [child, setChild] = useState("");
   const [status, setStatus] = useState("");
@@ -220,6 +221,7 @@ export default function Home() {
         {!loading && !loadFailed && panel === "gallery" && <section aria-labelledby="gallery-title">
           <header className="section-heading gallery-heading">
             <div><h1 id="gallery-title">Nuestra galería</h1><p className="section-intro">Un lugar para volver a sus creaciones.</p></div>
+            <button type="button" className="button primary" disabled={busy} onClick={() => { if (profiles.length) setPanel("upload"); else navigate(true); }}><OutlineIcon name="plus" /> {profiles.length ? "Añadir obra" : "Crear perfil"}</button>
           </header>
           {artworks.length > 0 && <section className="gallery-discovery" aria-label="Buscar y filtrar dibujos">
             <label className="gallery-search"><span className="sr-only">Buscar dibujos</span><svg width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" aria-hidden="true"><circle cx="10.5" cy="10.5" r="6.5" /><path d="m16 16 4 4" /></svg><input type="search" value={search} onChange={event => setSearch(event.target.value)} placeholder="Buscar dibujos" /></label>
@@ -250,6 +252,11 @@ export default function Home() {
             <p>{artworks.length ? "Prueba otra búsqueda o cambia los filtros." : "Aún no hay dibujos guardados."}</p>
           </div>}
         </section>}
+        {!loading && !loadFailed && panel === "upload" && <ArtworkUpload profiles={profiles}
+          onBusyChange={setBusy}
+          onSessionExpired={() => { setEmail(null); setProfiles([]); setArtworks([]); setError("La sesión ha terminado. Vuelve a entrar."); }}
+          onSaved={artwork => setArtworks(items => [...items.filter(item => item.id !== artwork.id), artwork])}
+          onDone={showGallery} />}
         {!loading && !loadFailed && panel === "profiles" && !formOpen && <section className="profiles-page" aria-labelledby="profiles-title">
           <header className="section-heading profiles-heading">
             <h1 id="profiles-title">Nuestros pequeños artistas</h1>

@@ -1,0 +1,32 @@
+﻿"use client";
+import { Field } from "./form-validation";
+import DateField from "./date-field";
+import type { Artwork, Profile } from "./api";
+
+export type ArtworkFieldsValue = {
+  title: string; description: string; childProfileId: string;
+  creationDate: string; originalStatus: Artwork["originalStatus"];
+};
+
+export default function ArtworkFields({ value, profiles, onChange }: {
+  value: ArtworkFieldsValue; profiles: Profile[];
+  onChange: (changes: Partial<ArtworkFieldsValue>) => void;
+}) {
+  return <>
+    <div className="form-grid">
+      <h2>Información de la obra</h2>
+      <Field>Título<input value={value.title} maxLength={150} required placeholder="Dale un nombre a esta obra" onChange={event => onChange({ title: event.target.value })} /></Field>
+      <Field>Descripción<textarea value={value.description} rows={3} maxLength={1000} placeholder="Cuenta la historia detrás de esta obra" onChange={event => onChange({ description: event.target.value })} /></Field>
+      <Field>Perfil infantil<select value={value.childProfileId} required onChange={event => onChange({ childProfileId: event.target.value })}>
+        {profiles.map(profile => <option key={profile.id} value={profile.id}>{profile.name}</option>)}
+      </select></Field>
+    </div>
+    <div className="form-grid draft-record">
+      <h2>Detalles</h2>
+      <DateField label="Fecha de creación" value={value.creationDate} min={profiles.find(profile => profile.id === value.childProfileId)?.birthDate} required onChange={creationDate => onChange({ creationDate })} />
+      <Field>Estado del original<select value={value.originalStatus} onChange={event => onChange({ originalStatus: Number(event.target.value) as Artwork["originalStatus"] })}>
+        <option value={1}>Guardado</option><option value={2}>Regalado</option><option value={3}>Retirado</option>
+      </select></Field>
+    </div>
+  </>;
+}
