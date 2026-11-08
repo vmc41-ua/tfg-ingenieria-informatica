@@ -137,3 +137,30 @@ input, select, textarea { width: 100%; min-width: 0; border: 1px solid var(--lin
 .draft-preview img { width: 100%; height: auto; margin-top: .75rem; border-radius: .65rem; }
 .draft-details { display: grid; gap: 1.25rem; }
 .draft-record { border-top: 1px solid var(--line); padding-top: 1.25rem; }
+.header-inner nav { display: flex; flex-wrap: wrap; gap: .35rem; }
+.header-inner nav button { background: transparent; }
+.header-inner nav button.current { background: #eceeeb; }
+.workspace, .form-grid, .gallery-discovery { min-width: 0; }
+.workspace :focus-visible { outline: 3px solid #795999; outline-offset: 3px; }
+@media (max-width: 680px) {
+  .welcome { min-height: 100svh; }
+  .welcome-form { padding: 1.5rem 1.4rem 2.5rem; min-width: 0; }
+  .header-inner { gap: .65rem; }
+  .header-inner .brand { font-size: 1.5rem; }
+  .header-inner nav { order: 3; width: 100%; }
+  .workspace { padding: 1.25rem 1rem 2rem; }
+  .section-heading { align-items: start; gap: .9rem; }
+  .section-heading .primary { max-width: 100%; white-space: normal; }
+  .discovery-toolbar { align-items: stretch; }
+  .discovery-toolbar > label { width: 100%; }
+  .gallery-search { padding: .5rem .75rem; gap: .35rem; }
+  .gallery-search input { font-size: 1rem; }
+  .filter-chip { font-size: .85rem; padding: .5rem .7rem; }
+  .profile-filters { flex-wrap: nowrap; overflow-x: auto; padding: .3rem; }
+  .profile-filters .filter-chip { flex-shrink: 0; }
+  .profile-filters .filter-caption { display: none; }
+  .upload-draft { grid-template-columns: minmax(0,1fr); padding: 1rem; gap: 1rem; }
+  .upload-drop { padding: 1rem; min-width: 0; overflow-wrap: anywhere; }
+  .upload-drop input { max-width: 100%; }
+  .form-grid input, .form-grid textarea, .form-grid select { font-size: 1rem; }
+}
