@@ -12,6 +12,8 @@ public sealed class FamilyDbContext(DbContextOptions<FamilyDbContext> options)
     public DbSet<Artwork> Artworks => Set<Artwork>();
     public DbSet<ArtworkPhoto> ArtworkPhotos => Set<ArtworkPhoto>();
 
+    public DbSet<ImageAnnotation> ImageAnnotations => Set<ImageAnnotation>();
+
     protected override void OnModelCreating(ModelBuilder builder)
     {
         base.OnModelCreating(builder);
@@ -52,5 +54,20 @@ public sealed class FamilyDbContext(DbContextOptions<FamilyDbContext> options)
                 .WithOne()
                 .HasForeignKey<ArtworkPhoto>(photo => photo.ArtworkId);
         });
+        builder.Entity<ImageAnnotation>(annotations =>
+        {
+            annotations.ToTable(table => table.HasCheckConstraint(
+                "CK_ImageAnnotations_Bounds",
+                "[X] >= 0 AND [Y] >= 0 AND [Width] > 0 AND [Height] > 0 AND [X] + [Width] <= 1 AND [Y] + [Height] <= 1"));
+            annotations.Property(annotation => annotation.Label).HasMaxLength(ImageAnnotation.LabelMaxLength).IsRequired();
+            annotations.Property(annotation => annotation.X).HasPrecision(7, 6);
+            annotations.Property(annotation => annotation.Y).HasPrecision(7, 6);
+            annotations.Property(annotation => annotation.Width).HasPrecision(7, 6);
+            annotations.Property(annotation => annotation.Height).HasPrecision(7, 6);
+            annotations.HasOne<ArtworkPhoto>()
+                .WithMany()
+                .HasForeignKey(annotation => annotation.PhotoId);
+        });
+
     }
 }

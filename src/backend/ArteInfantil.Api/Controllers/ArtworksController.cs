@@ -113,6 +113,85 @@ public sealed class ArtworksController(
         return CreatedAtAction(nameof(Get), new { id = artwork.Id }, ArtworkDetails.From(new ArtworkEntry(artwork, photo)));
     }
 
+    [HttpGet("{id:guid}/annotations")]
+    public async Task<ActionResult<IReadOnlyList<AnnotationDetails>>> ListAnnotationsAsync(
+        Guid id, CancellationToken cancellationToken)
+    {
+        ArtworkEntry? entry = await artworks.FindAsync(OwnerId, id, cancellationToken);
+        if (entry is null)
+        {
+            return NotFound();
+        }
+
+        IReadOnlyList<ImageAnnotation> annotations = await artworks.ListAnnotationsAsync(entry.Photo.Id, cancellationToken);
+        return annotations.Select(AnnotationDetails.From).ToArray();
+    }
+
+    [HttpPost("{id:guid}/annotations")]
+    public async Task<ActionResult<AnnotationDetails>> AddAnnotationAsync(
+        Guid id, AnnotationInput request, CancellationToken cancellationToken)
+    {
+        ArtworkEntry? entry = await artworks.FindAsync(OwnerId, id, cancellationToken);
+        if (entry is null || await profiles.FindAsync(OwnerId, entry.Artwork.ChildProfileId, cancellationToken) is null)
+        {
+            return NotFound();
+        }
+
+        decimal x = Math.Round(request.X, 6);
+        decimal y = Math.Round(request.Y, 6);
+        decimal width = Math.Round(request.Width, 6);
+        decimal height = Math.Round(request.Height, 6);
+        if (x < 0 || y < 0 || x >= 1 || y >= 1 ||
+            width <= 0 || height <= 0 || width > 1 - x || height > 1 - y)
+        {
+            ModelState.AddModelError(nameof(AnnotationInput.Width), "La zona debe quedar dentro de la fotografía.");
+            return ValidationProblem(ModelState);
+        }
+
+        ImageAnnotation annotation = new(entry.Photo.Id, request.Label.Trim(), x, y, width, height);
+        await artworks.AddAnnotationAsync(annotation, cancellationToken);
+        return StatusCode(StatusCodes.Status201Created, AnnotationDetails.From(annotation));
+    }
+
+    [HttpPut("{id:guid}/annotations/{annotationId:guid}")]
+    public async Task<IActionResult> RenameAnnotationAsync(Guid id, Guid annotationId, AnnotationLabelInput request, CancellationToken cancellationToken)
+    {
+        ArtworkEntry? entry = await artworks.FindAsync(OwnerId, id, cancellationToken);
+        if (entry is null || await profiles.FindAsync(OwnerId, entry.Artwork.ChildProfileId, cancellationToken) is null ||
+            !await artworks.RenameAnnotationAsync(entry.Photo.Id, annotationId, request.Label.Trim(), cancellationToken))
+        {
+            return NotFound();
+        }
+
+        return NoContent();
+    }
+
+    public sealed record AnnotationLabelInput([Required, StringLength(ImageAnnotation.LabelMaxLength)] string Label);
+
+    [HttpDelete("{id:guid}/annotations/{annotationId:guid}")]
+    public async Task<IActionResult> DeleteAnnotationAsync(Guid id, Guid annotationId, CancellationToken cancellationToken)
+    {
+        ArtworkEntry? entry = await artworks.FindAsync(OwnerId, id, cancellationToken);
+        if (entry is null || await profiles.FindAsync(OwnerId, entry.Artwork.ChildProfileId, cancellationToken) is null || !await artworks.DeleteAnnotationAsync(entry.Photo.Id, annotationId, cancellationToken))
+        {
+            return NotFound();
+        }
+
+        return NoContent();
+    }
+
+    public sealed record AnnotationInput(
+        [Required, StringLength(ImageAnnotation.LabelMaxLength)] string Label,
+        decimal X, decimal Y, decimal Width, decimal Height);
+
+    public sealed record AnnotationDetails(Guid Id, string Label, decimal X, decimal Y, decimal Width, decimal Height)
+    {
+        public static AnnotationDetails From(ImageAnnotation annotation)
+        {
+            return new(annotation.Id, annotation.Label, annotation.X, annotation.Y, annotation.Width, annotation.Height);
+        }
+    }
+
     private static async Task<(string MediaType, int Width, int Height)?> ReadPhotoAsync(
         Stream upload, CancellationToken cancellationToken)
     {
@@ -166,11 +245,11 @@ public sealed class ArtworksController(
 
     public sealed record ArtworkDetails(
         Guid Id, Guid ChildProfileId, string Title, string? Description,
-        DateOnly CreationDate, OriginalStatus OriginalStatus, string PhotoUrl)
+        DateOnly CreationDate, OriginalStatus OriginalStatus, string PhotoUrl, IReadOnlyList<string> Labels)
     {
         public static ArtworkDetails From(ArtworkEntry entry) => new(
             entry.Artwork.Id, entry.Artwork.ChildProfileId, entry.Artwork.Title,
             entry.Artwork.Description, entry.Artwork.CreationDate, entry.Artwork.OriginalStatus,
-            $"/api/artworks/{entry.Artwork.Id}/photo");
+            $"/api/artworks/{entry.Artwork.Id}/photo", entry.Labels);
     }
 }

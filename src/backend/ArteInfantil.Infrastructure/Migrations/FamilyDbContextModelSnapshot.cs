@@ -13,6 +13,7 @@ namespace ArteInfantil.Infrastructure.Migrations
     [DbContext(typeof(FamilyDbContext))]
     partial class FamilyDbContextModelSnapshot : ModelSnapshot
     {
+        /// <inheritdoc />
         protected override void BuildModel(ModelBuilder modelBuilder)
         {
 #pragma warning disable 612, 618
@@ -119,6 +120,46 @@ namespace ArteInfantil.Infrastructure.Migrations
                     b.HasIndex("OwnerId");
 
                     b.ToTable("ChildProfiles");
+                });
+
+            modelBuilder.Entity("ArteInfantil.Domain.ImageAnnotation", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<decimal>("Height")
+                        .HasPrecision(7, 6)
+                        .HasColumnType("decimal(7,6)");
+
+                    b.Property<string>("Label")
+                        .IsRequired()
+                        .HasMaxLength(100)
+                        .HasColumnType("nvarchar(100)");
+
+                    b.Property<Guid>("PhotoId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<decimal>("Width")
+                        .HasPrecision(7, 6)
+                        .HasColumnType("decimal(7,6)");
+
+                    b.Property<decimal>("X")
+                        .HasPrecision(7, 6)
+                        .HasColumnType("decimal(7,6)");
+
+                    b.Property<decimal>("Y")
+                        .HasPrecision(7, 6)
+                        .HasColumnType("decimal(7,6)");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("PhotoId");
+
+                    b.ToTable("ImageAnnotations", t =>
+                        {
+                            t.HasCheckConstraint("CK_ImageAnnotations_Bounds", "[X] >= 0 AND [Y] >= 0 AND [Width] > 0 AND [Height] > 0 AND [X] + [Width] <= 1 AND [Y] + [Height] <= 1");
+                        });
                 });
 
             modelBuilder.Entity("ArteInfantil.Infrastructure.FamilyAccount", b =>
@@ -274,6 +315,15 @@ namespace ArteInfantil.Infrastructure.Migrations
                     b.HasOne("ArteInfantil.Infrastructure.FamilyAccount", null)
                         .WithMany()
                         .HasForeignKey("OwnerId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+                });
+
+            modelBuilder.Entity("ArteInfantil.Domain.ImageAnnotation", b =>
+                {
+                    b.HasOne("ArteInfantil.Domain.ArtworkPhoto", null)
+                        .WithMany()
+                        .HasForeignKey("PhotoId")
                         .OnDelete(DeleteBehavior.Cascade)
                         .IsRequired();
                 });

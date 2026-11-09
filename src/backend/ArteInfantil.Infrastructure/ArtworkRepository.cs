@@ -14,10 +14,17 @@ public sealed class ArtworkRepository(FamilyDbContext db) : IArtworkRepository
             orderby artwork.CreationDate descending, artwork.Id
             select new ArtworkEntry(artwork, photo);
 
-        return await entries.ToListAsync(cancellationToken);
+        var results = await entries.ToListAsync(cancellationToken);
+        Guid[] photoIds = results.Select(entry => entry.Photo.Id).ToArray();
+        var annotations = await db.ImageAnnotations.AsNoTracking()
+            .Where(annotation => photoIds.Contains(annotation.PhotoId))
+            .Select(annotation => new { annotation.PhotoId, annotation.Label })
+            .ToListAsync(cancellationToken);
+        var labels = annotations.ToLookup(annotation => annotation.PhotoId, annotation => annotation.Label);
+        return results.Select(entry => entry with { Labels = labels[entry.Photo.Id].ToArray() }).ToArray();
     }
 
-    public Task<ArtworkEntry?> FindAsync(Guid ownerId, Guid artworkId, CancellationToken cancellationToken)
+    public async Task<ArtworkEntry?> FindAsync(Guid ownerId, Guid artworkId, CancellationToken cancellationToken)
     {
         var entries =
             from artwork in QueryByOwner(ownerId)
@@ -25,7 +32,12 @@ public sealed class ArtworkRepository(FamilyDbContext db) : IArtworkRepository
             where artwork.Id == artworkId
             select new ArtworkEntry(artwork, photo);
 
-        return entries.SingleOrDefaultAsync(cancellationToken);
+        var entry = await entries.SingleOrDefaultAsync(cancellationToken);
+        if (entry is null) return null;
+        var labels = await db.ImageAnnotations.AsNoTracking()
+            .Where(annotation => annotation.PhotoId == entry.Photo.Id)
+            .Select(annotation => annotation.Label).ToArrayAsync(cancellationToken);
+        return entry with { Labels = labels };
     }
 
     public async Task<bool> AddAsync(Guid ownerId, Artwork artwork, ArtworkPhoto photo, CancellationToken cancellationToken)
@@ -48,6 +60,34 @@ public sealed class ArtworkRepository(FamilyDbContext db) : IArtworkRepository
         db.ArtworkPhotos.Add(photo);
         await db.SaveChangesAsync(cancellationToken);
         return true;
+    }
+
+    public async Task<IReadOnlyList<ImageAnnotation>> ListAnnotationsAsync(Guid photoId, CancellationToken cancellationToken)
+    {
+        return await db.ImageAnnotations.AsNoTracking()
+            .Where(annotation => annotation.PhotoId == photoId)
+            .OrderBy(annotation => annotation.Label)
+            .ThenBy(annotation => annotation.Id)
+            .ToListAsync(cancellationToken);
+    }
+
+    public async Task AddAnnotationAsync(ImageAnnotation annotation, CancellationToken cancellationToken)
+    {
+        db.ImageAnnotations.Add(annotation);
+        await db.SaveChangesAsync(cancellationToken);
+    }
+
+    public async Task<bool> RenameAnnotationAsync(Guid photoId, Guid annotationId, string label, CancellationToken cancellationToken)
+    {
+        return await db.ImageAnnotations.Where(annotation => annotation.PhotoId == photoId && annotation.Id == annotationId)
+            .ExecuteUpdateAsync(update => update.SetProperty(annotation => annotation.Label, label), cancellationToken) > 0;
+    }
+
+    public async Task<bool> DeleteAnnotationAsync(Guid photoId, Guid annotationId, CancellationToken cancellationToken)
+    {
+        return await db.ImageAnnotations
+            .Where(annotation => annotation.PhotoId == photoId && annotation.Id == annotationId)
+            .ExecuteDeleteAsync(cancellationToken) > 0;
     }
 
     public Task SaveChangesAsync(CancellationToken cancellationToken) =>
