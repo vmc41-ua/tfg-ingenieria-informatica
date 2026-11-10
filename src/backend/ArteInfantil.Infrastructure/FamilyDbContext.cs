@@ -14,6 +14,8 @@ public sealed class FamilyDbContext(DbContextOptions<FamilyDbContext> options)
 
     public DbSet<ImageAnnotation> ImageAnnotations => Set<ImageAnnotation>();
 
+    internal DbSet<FavoriteArtwork> FavoriteArtworks => Set<FavoriteArtwork>();
+
     protected override void OnModelCreating(ModelBuilder builder)
     {
         base.OnModelCreating(builder);
@@ -71,6 +73,18 @@ public sealed class FamilyDbContext(DbContextOptions<FamilyDbContext> options)
             annotations.HasOne<ArtworkPhoto>()
                 .WithMany()
                 .HasForeignKey(annotation => annotation.PhotoId);
+        });
+
+        builder.Entity<FavoriteArtwork>(favorites =>
+        {
+            favorites.HasKey(favorite => new { favorite.AccountId, favorite.ArtworkId });
+            favorites.HasOne<FamilyAccount>()
+                .WithMany()
+                .HasForeignKey(favorite => favorite.AccountId)
+                .OnDelete(DeleteBehavior.NoAction);
+            favorites.HasOne<Artwork>()
+                .WithMany()
+                .HasForeignKey(favorite => favorite.ArtworkId);
         });
 
     }

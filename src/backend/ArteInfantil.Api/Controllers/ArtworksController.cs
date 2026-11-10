@@ -113,6 +113,21 @@ public sealed class ArtworksController(
         return CreatedAtAction(nameof(Get), new { id = artwork.Id }, ArtworkDetails.From(new ArtworkEntry(artwork, photo)));
     }
 
+    [HttpPut("{id:guid}/favorite")]
+    public async Task<IActionResult> SetFavoriteAsync(Guid id, FavoriteInput request, CancellationToken cancellationToken)
+    {
+        Guid ownerId = OwnerId;
+        if (await artworks.FindAsync(ownerId, id, cancellationToken) is null)
+        {
+            return NotFound();
+        }
+
+        await artworks.SetFavoriteAsync(ownerId, id, request.IsFavorite!.Value, cancellationToken);
+        return NoContent();
+    }
+
+    public sealed record FavoriteInput([Required] bool? IsFavorite);
+
     [HttpGet("{id:guid}/annotations")]
     public async Task<ActionResult<IReadOnlyList<AnnotationDetails>>> ListAnnotationsAsync(
         Guid id, CancellationToken cancellationToken)
@@ -245,11 +260,11 @@ public sealed class ArtworksController(
 
     public sealed record ArtworkDetails(
         Guid Id, Guid ChildProfileId, string Title, string? Description,
-        DateOnly CreationDate, OriginalStatus OriginalStatus, string PhotoUrl, IReadOnlyList<string> Labels)
+        DateOnly CreationDate, OriginalStatus OriginalStatus, string PhotoUrl, IReadOnlyList<string> Labels, bool IsFavorite)
     {
         public static ArtworkDetails From(ArtworkEntry entry) => new(
             entry.Artwork.Id, entry.Artwork.ChildProfileId, entry.Artwork.Title,
             entry.Artwork.Description, entry.Artwork.CreationDate, entry.Artwork.OriginalStatus,
-            $"/api/artworks/{entry.Artwork.Id}/photo", entry.Labels);
+            $"/api/artworks/{entry.Artwork.Id}/photo", entry.Labels, entry.IsFavorite);
     }
 }

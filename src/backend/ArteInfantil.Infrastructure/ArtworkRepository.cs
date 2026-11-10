@@ -1,6 +1,7 @@
 ﻿using ArteInfantil.Application;
 using ArteInfantil.Domain;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.Data.SqlClient;
 
 namespace ArteInfantil.Infrastructure;
 
@@ -12,7 +13,11 @@ public sealed class ArtworkRepository(FamilyDbContext db) : IArtworkRepository
             from artwork in QueryByOwner(ownerId).AsNoTracking()
             join photo in db.ArtworkPhotos on artwork.Id equals photo.ArtworkId
             orderby artwork.CreationDate descending, artwork.Id
-            select new ArtworkEntry(artwork, photo);
+            select new ArtworkEntry(artwork, photo)
+            {
+                IsFavorite = db.FavoriteArtworks.Any(favorite =>
+                    favorite.AccountId == ownerId && favorite.ArtworkId == artwork.Id)
+            };
 
         var results = await entries.ToListAsync(cancellationToken);
         Guid[] photoIds = results.Select(entry => entry.Photo.Id).ToArray();
@@ -30,7 +35,11 @@ public sealed class ArtworkRepository(FamilyDbContext db) : IArtworkRepository
             from artwork in QueryByOwner(ownerId)
             join photo in db.ArtworkPhotos on artwork.Id equals photo.ArtworkId
             where artwork.Id == artworkId
-            select new ArtworkEntry(artwork, photo);
+            select new ArtworkEntry(artwork, photo)
+            {
+                IsFavorite = db.FavoriteArtworks.Any(favorite =>
+                    favorite.AccountId == ownerId && favorite.ArtworkId == artwork.Id)
+            };
 
         var entry = await entries.SingleOrDefaultAsync(cancellationToken);
         if (entry is null) return null;
@@ -88,6 +97,32 @@ public sealed class ArtworkRepository(FamilyDbContext db) : IArtworkRepository
         return await db.ImageAnnotations
             .Where(annotation => annotation.PhotoId == photoId && annotation.Id == annotationId)
             .ExecuteDeleteAsync(cancellationToken) > 0;
+    }
+
+    public async Task SetFavoriteAsync(Guid ownerId, Guid artworkId, bool isFavorite, CancellationToken cancellationToken)
+    {
+        IQueryable<FavoriteArtwork> favorites = db.FavoriteArtworks.Where(item => item.AccountId == ownerId && item.ArtworkId == artworkId);
+        if (!isFavorite)
+        {
+            await favorites.ExecuteDeleteAsync(cancellationToken);
+            return;
+        }
+
+        if (await favorites.AnyAsync(cancellationToken))
+        {
+            return;
+        }
+
+        FavoriteArtwork favorite = new() { AccountId = ownerId, ArtworkId = artworkId };
+        db.FavoriteArtworks.Add(favorite);
+        try
+        {
+            await db.SaveChangesAsync(cancellationToken);
+        }
+        catch (DbUpdateException exception) when (exception.InnerException is SqlException { Number: 2601 or 2627 })
+        {
+            db.Entry(favorite).State = EntityState.Detached;
+        }
     }
 
     public Task SaveChangesAsync(CancellationToken cancellationToken) =>
