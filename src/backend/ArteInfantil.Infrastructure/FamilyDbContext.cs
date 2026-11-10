@@ -18,6 +18,10 @@ public sealed class FamilyDbContext(DbContextOptions<FamilyDbContext> options)
     {
         base.OnModelCreating(builder);
 
+        builder.Entity<FamilyAccount>()
+            .Property(account => account.DisplayName)
+            .HasMaxLength(FamilyAccount.DisplayNameMaxLength);
+
         builder.Entity<ChildProfile>(profiles =>
         {
             profiles.Property(profile => profile.Name).HasMaxLength(100).IsRequired();

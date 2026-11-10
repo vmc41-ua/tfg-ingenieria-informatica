@@ -50,7 +50,7 @@ public sealed class AccountsController(
             return Unauthorized();
         }
 
-        return new SessionDetails(account.Email);
+        return new SessionDetails(account.Email, account.DisplayName);
     }
 
     [Authorize]
@@ -65,5 +65,37 @@ public sealed class AccountsController(
         [Required(ErrorMessage = "Introduce tu correo electrónico."), EmailAddress(ErrorMessage = "Introduce un correo electrónico válido."), StringLength(256, ErrorMessage = "El correo electrónico no puede superar los 256 caracteres.")] string Email,
         [Required(ErrorMessage = "Introduce tu contraseña."), StringLength(128, ErrorMessage = "La contraseña no puede superar los 128 caracteres.")] string Password);
 
-    public sealed record SessionDetails(string Email);
+    [Authorize]
+    [HttpPut("profile")]
+    public async Task<ActionResult<SessionDetails>> UpdateProfileAsync(ProfileInput request)
+    {
+        FamilyAccount? account = await accounts.GetUserAsync(User);
+        if (account?.Email is null)
+        {
+            return Unauthorized();
+        }
+
+        account.DisplayName = string.IsNullOrWhiteSpace(request.DisplayName) ? null : request.DisplayName.Trim();
+        IdentityResult result = await accounts.UpdateAsync(account);
+        if (!result.Succeeded)
+        {
+            return IdentityProblem(result);
+        }
+
+        return new SessionDetails(account.Email, account.DisplayName);
+    }
+
+    private ActionResult IdentityProblem(IdentityResult result)
+    {
+        foreach (IdentityError? error in result.Errors.DistinctBy(error => error.Description))
+        {
+            ModelState.AddModelError("Cuenta", error.Description);
+        }
+
+        return ValidationProblem(ModelState);
+    }
+
+    public sealed record ProfileInput([StringLength(FamilyAccount.DisplayNameMaxLength, ErrorMessage = "El nombre visible no puede superar los 100 caracteres.")] string? DisplayName);
+
+    public sealed record SessionDetails(string Email, string? DisplayName);
 }
