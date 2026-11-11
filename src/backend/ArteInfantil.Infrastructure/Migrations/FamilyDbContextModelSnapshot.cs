@@ -57,6 +57,27 @@ namespace ArteInfantil.Infrastructure.Migrations
                         });
                 });
 
+            modelBuilder.Entity("ArteInfantil.Domain.ArtworkCollection", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<string>("Name")
+                        .IsRequired()
+                        .HasMaxLength(100)
+                        .HasColumnType("nvarchar(100)");
+
+                    b.Property<Guid>("OwnerId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("OwnerId");
+
+                    b.ToTable("ArtworkCollections");
+                });
+
             modelBuilder.Entity("ArteInfantil.Domain.ArtworkPhoto", b =>
                 {
                     b.Property<Guid>("Id")
@@ -160,6 +181,21 @@ namespace ArteInfantil.Infrastructure.Migrations
                         {
                             t.HasCheckConstraint("CK_ImageAnnotations_Bounds", "[X] >= 0 AND [Y] >= 0 AND [Width] > 0 AND [Height] > 0 AND [X] + [Width] <= 1 AND [Y] + [Height] <= 1");
                         });
+                });
+
+            modelBuilder.Entity("ArteInfantil.Infrastructure.CollectionArtwork", b =>
+                {
+                    b.Property<Guid>("CollectionId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<Guid>("ArtworkId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.HasKey("CollectionId", "ArtworkId");
+
+                    b.HasIndex("ArtworkId");
+
+                    b.ToTable("CollectionArtworks");
                 });
 
             modelBuilder.Entity("ArteInfantil.Infrastructure.FamilyAccount", b =>
@@ -320,6 +356,15 @@ namespace ArteInfantil.Infrastructure.Migrations
                         .IsRequired();
                 });
 
+            modelBuilder.Entity("ArteInfantil.Domain.ArtworkCollection", b =>
+                {
+                    b.HasOne("ArteInfantil.Infrastructure.FamilyAccount", null)
+                        .WithMany()
+                        .HasForeignKey("OwnerId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+                });
+
             modelBuilder.Entity("ArteInfantil.Domain.ArtworkPhoto", b =>
                 {
                     b.HasOne("ArteInfantil.Domain.Artwork", null)
@@ -343,6 +388,21 @@ namespace ArteInfantil.Infrastructure.Migrations
                     b.HasOne("ArteInfantil.Domain.ArtworkPhoto", null)
                         .WithMany()
                         .HasForeignKey("PhotoId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+                });
+
+            modelBuilder.Entity("ArteInfantil.Infrastructure.CollectionArtwork", b =>
+                {
+                    b.HasOne("ArteInfantil.Domain.Artwork", null)
+                        .WithMany()
+                        .HasForeignKey("ArtworkId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.HasOne("ArteInfantil.Domain.ArtworkCollection", null)
+                        .WithMany()
+                        .HasForeignKey("CollectionId")
                         .OnDelete(DeleteBehavior.Cascade)
                         .IsRequired();
                 });

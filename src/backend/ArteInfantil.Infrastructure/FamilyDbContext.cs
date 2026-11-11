@@ -16,6 +16,9 @@ public sealed class FamilyDbContext(DbContextOptions<FamilyDbContext> options)
 
     internal DbSet<FavoriteArtwork> FavoriteArtworks => Set<FavoriteArtwork>();
 
+    public DbSet<ArtworkCollection> ArtworkCollections => Set<ArtworkCollection>();
+    internal DbSet<CollectionArtwork> CollectionArtworks => Set<CollectionArtwork>();
+
     protected override void OnModelCreating(ModelBuilder builder)
     {
         base.OnModelCreating(builder);
@@ -85,6 +88,25 @@ public sealed class FamilyDbContext(DbContextOptions<FamilyDbContext> options)
             favorites.HasOne<Artwork>()
                 .WithMany()
                 .HasForeignKey(favorite => favorite.ArtworkId);
+        });
+
+        builder.Entity<ArtworkCollection>(collections =>
+        {
+            collections.Property(collection => collection.Name).HasMaxLength(ArtworkCollection.NameMaxLength).IsRequired();
+            collections.HasOne<FamilyAccount>()
+                .WithMany()
+                .HasForeignKey(collection => collection.OwnerId);
+        });
+
+        builder.Entity<CollectionArtwork>(items =>
+        {
+            items.HasKey(item => new { item.CollectionId, item.ArtworkId });
+            items.HasOne<ArtworkCollection>()
+                .WithMany()
+                .HasForeignKey(item => item.CollectionId);
+            items.HasOne<Artwork>()
+                .WithMany()
+                .HasForeignKey(item => item.ArtworkId);
         });
 
     }

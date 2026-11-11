@@ -11,6 +11,7 @@ var connectionString = builder.Configuration.GetConnectionString("FamilyDatabase
 builder.Services.AddDbContext<FamilyDbContext>(options => options.UseSqlServer(connectionString));
 builder.Services.AddScoped<IChildProfileRepository, ChildProfileRepository>();
 builder.Services.AddScoped<IArtworkRepository, ArtworkRepository>();
+builder.Services.AddScoped<IArtworkCollectionRepository, ArtworkCollectionRepository>();
 var artworkPhotoDirectory = builder.Configuration["ArtworkPhotos:Directory"] ??
     Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "ArteInfantil", "ArtworkPhotos");
 builder.Services.AddSingleton<IArtworkPhotoStorage>(new LocalArtworkPhotoStorage(artworkPhotoDirectory));
