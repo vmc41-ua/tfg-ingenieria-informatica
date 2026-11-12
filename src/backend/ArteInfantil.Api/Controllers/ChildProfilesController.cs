@@ -20,14 +20,14 @@ public sealed class ChildProfilesController(
     public async Task<ActionResult<IReadOnlyList<ProfileDetails>>> List(CancellationToken cancellationToken)
     {
         var results = await profiles.ListAsync(OwnerId, cancellationToken);
-        return results.Select(ProfileDetails.From).ToArray();
+        return results.Select(profile => ProfileDetails.From(profile, OwnerId)).ToArray();
     }
 
     [HttpGet("{id:guid}")]
     public async Task<ActionResult<ProfileDetails>> Get(Guid id, CancellationToken cancellationToken)
     {
-        var profile = await profiles.FindAsync(OwnerId, id, cancellationToken);
-        return profile is null ? NotFound() : ProfileDetails.From(profile);
+        var profile = await profiles.FindAccessibleAsync(OwnerId, id, cancellationToken);
+        return profile is null ? NotFound() : ProfileDetails.From(profile, OwnerId);
     }
 
     [HttpPost]
@@ -42,7 +42,7 @@ public sealed class ChildProfilesController(
         profiles.Add(profile);
         await profiles.SaveChangesAsync(cancellationToken);
 
-        return CreatedAtAction(nameof(Get), new { id = profile.Id }, ProfileDetails.From(profile));
+        return CreatedAtAction(nameof(Get), new { id = profile.Id }, ProfileDetails.From(profile, OwnerId));
     }
 
     [HttpPut("{id:guid}")]
@@ -107,9 +107,9 @@ public sealed class ChildProfilesController(
         [Required, StringLength(100)] string Name,
         [Required] DateOnly? BirthDate);
 
-    public sealed record ProfileDetails(Guid Id, string Name, DateOnly BirthDate)
+    public sealed record ProfileDetails(Guid Id, string Name, DateOnly BirthDate, bool CanManage)
     {
-        public static ProfileDetails From(ChildProfile profile) =>
-            new(profile.Id, profile.Name, profile.BirthDate);
+        public static ProfileDetails From(ChildProfile profile, Guid accountId) =>
+            new(profile.Id, profile.Name, profile.BirthDate, profile.OwnerId == accountId);
     }
 }

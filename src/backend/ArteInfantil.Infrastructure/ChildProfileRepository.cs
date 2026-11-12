@@ -10,8 +10,7 @@ public sealed class ChildProfileRepository(FamilyDbContext db) : IChildProfileRe
     public async Task<IReadOnlyList<ChildProfile>> ListAsync(
         Guid ownerId, CancellationToken cancellationToken)
     {
-        return await db.ChildProfiles.AsNoTracking()
-            .Where(profile => profile.OwnerId == ownerId)
+        return await Accessible(ownerId).AsNoTracking()
             .OrderBy(profile => profile.Name)
             .ThenBy(profile => profile.Id)
             .ToListAsync(cancellationToken);
@@ -21,6 +20,17 @@ public sealed class ChildProfileRepository(FamilyDbContext db) : IChildProfileRe
     {
         return db.ChildProfiles.SingleOrDefaultAsync(
             profile => profile.OwnerId == ownerId && profile.Id == id, cancellationToken);
+    }
+
+    public Task<ChildProfile?> FindAccessibleAsync(Guid accountId, Guid id, CancellationToken cancellationToken)
+    {
+        return Accessible(accountId).AsNoTracking().SingleOrDefaultAsync(profile => profile.Id == id, cancellationToken);
+    }
+
+    private IQueryable<ChildProfile> Accessible(Guid accountId)
+    {
+        return db.ChildProfiles.Where(profile => profile.OwnerId == accountId ||
+            db.ChildProfileAccesses.Any(access => access.ProfileId == profile.Id && access.AccountId == accountId));
     }
 
     public async Task<ProfileChangeResult> UpdateAsync(Guid ownerId, Guid id, string name, DateOnly birthDate, CancellationToken cancellationToken)

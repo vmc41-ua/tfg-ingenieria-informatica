@@ -10,6 +10,7 @@ var connectionString = builder.Configuration.GetConnectionString("FamilyDatabase
 
 builder.Services.AddDbContext<FamilyDbContext>(options => options.UseSqlServer(connectionString));
 builder.Services.AddScoped<IChildProfileRepository, ChildProfileRepository>();
+builder.Services.AddScoped<IChildProfileSharing, ChildProfileSharing>();
 builder.Services.AddScoped<IArtworkRepository, ArtworkRepository>();
 builder.Services.AddScoped<IArtworkCollectionRepository, ArtworkCollectionRepository>();
 var artworkPhotoDirectory = builder.Configuration["ArtworkPhotos:Directory"] ??

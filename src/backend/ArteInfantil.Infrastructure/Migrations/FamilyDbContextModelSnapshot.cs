@@ -183,6 +183,44 @@ namespace ArteInfantil.Infrastructure.Migrations
                         });
                 });
 
+            modelBuilder.Entity("ArteInfantil.Infrastructure.ChildProfileAccess", b =>
+                {
+                    b.Property<Guid>("ProfileId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<Guid>("AccountId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.HasKey("ProfileId", "AccountId");
+
+                    b.HasIndex("AccountId");
+
+                    b.ToTable("ChildProfileAccesses");
+                });
+
+            modelBuilder.Entity("ArteInfantil.Infrastructure.ChildProfileInvitation", b =>
+                {
+                    b.Property<string>("CodeHash")
+                        .HasMaxLength(64)
+                        .IsUnicode(false)
+                        .HasColumnType("varchar(64)");
+
+                    b.Property<DateTimeOffset?>("AcceptedAt")
+                        .HasColumnType("datetimeoffset");
+
+                    b.Property<DateTimeOffset>("ExpiresAt")
+                        .HasColumnType("datetimeoffset");
+
+                    b.Property<Guid>("ProfileId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.HasKey("CodeHash");
+
+                    b.HasIndex("ProfileId");
+
+                    b.ToTable("ChildProfileInvitations");
+                });
+
             modelBuilder.Entity("ArteInfantil.Infrastructure.CollectionArtwork", b =>
                 {
                     b.Property<Guid>("CollectionId")
@@ -388,6 +426,30 @@ namespace ArteInfantil.Infrastructure.Migrations
                     b.HasOne("ArteInfantil.Domain.ArtworkPhoto", null)
                         .WithMany()
                         .HasForeignKey("PhotoId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+                });
+
+            modelBuilder.Entity("ArteInfantil.Infrastructure.ChildProfileAccess", b =>
+                {
+                    b.HasOne("ArteInfantil.Infrastructure.FamilyAccount", null)
+                        .WithMany()
+                        .HasForeignKey("AccountId")
+                        .OnDelete(DeleteBehavior.NoAction)
+                        .IsRequired();
+
+                    b.HasOne("ArteInfantil.Domain.ChildProfile", null)
+                        .WithMany()
+                        .HasForeignKey("ProfileId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+                });
+
+            modelBuilder.Entity("ArteInfantil.Infrastructure.ChildProfileInvitation", b =>
+                {
+                    b.HasOne("ArteInfantil.Domain.ChildProfile", null)
+                        .WithMany()
+                        .HasForeignKey("ProfileId")
                         .OnDelete(DeleteBehavior.Cascade)
                         .IsRequired();
                 });

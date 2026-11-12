@@ -131,6 +131,7 @@ public sealed class ArtworkRepository(FamilyDbContext db) : IArtworkRepository
     private IQueryable<Artwork> QueryByOwner(Guid ownerId) =>
         from artwork in db.Artworks
         join profile in db.ChildProfiles on artwork.ChildProfileId equals profile.Id
-        where profile.OwnerId == ownerId
+        where profile.OwnerId == ownerId ||
+            db.ChildProfileAccesses.Any(access => access.ProfileId == profile.Id && access.AccountId == ownerId)
         select artwork;
 }

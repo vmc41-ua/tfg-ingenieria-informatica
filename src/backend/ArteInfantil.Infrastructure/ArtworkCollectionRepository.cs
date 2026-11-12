@@ -112,7 +112,8 @@ namespace ArteInfantil.Infrastructure
         {
             return from artwork in db.Artworks
                    join profile in db.ChildProfiles on artwork.ChildProfileId equals profile.Id
-                   where profile.OwnerId == accountId
+                   where profile.OwnerId == accountId || db.ChildProfileAccesses.Any(access =>
+                       access.ProfileId == profile.Id && access.AccountId == accountId)
                    select artwork.Id;
         }
 

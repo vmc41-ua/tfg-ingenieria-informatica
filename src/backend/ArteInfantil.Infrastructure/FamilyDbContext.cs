@@ -19,6 +19,9 @@ public sealed class FamilyDbContext(DbContextOptions<FamilyDbContext> options)
     public DbSet<ArtworkCollection> ArtworkCollections => Set<ArtworkCollection>();
     internal DbSet<CollectionArtwork> CollectionArtworks => Set<CollectionArtwork>();
 
+    internal DbSet<ChildProfileAccess> ChildProfileAccesses => Set<ChildProfileAccess>();
+    internal DbSet<ChildProfileInvitation> ChildProfileInvitations => Set<ChildProfileInvitation>();
+
     protected override void OnModelCreating(ModelBuilder builder)
     {
         base.OnModelCreating(builder);
@@ -109,5 +112,19 @@ public sealed class FamilyDbContext(DbContextOptions<FamilyDbContext> options)
                 .HasForeignKey(item => item.ArtworkId);
         });
 
+        builder.Entity<ChildProfileAccess>(access =>
+        {
+            access.HasKey(item => new { item.ProfileId, item.AccountId });
+            access.HasOne<ChildProfile>().WithMany().HasForeignKey(item => item.ProfileId);
+            access.HasOne<FamilyAccount>().WithMany().HasForeignKey(item => item.AccountId)
+                .OnDelete(DeleteBehavior.NoAction);
+        });
+
+        builder.Entity<ChildProfileInvitation>(invitations =>
+        {
+            invitations.HasKey(invitation => invitation.CodeHash);
+            invitations.Property(invitation => invitation.CodeHash).HasMaxLength(64).IsUnicode(false);
+            invitations.HasOne<ChildProfile>().WithMany().HasForeignKey(invitation => invitation.ProfileId);
+        });
     }
 }
