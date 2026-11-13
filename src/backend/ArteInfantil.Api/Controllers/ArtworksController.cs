@@ -88,7 +88,7 @@ public sealed class ArtworksController(
         var (mediaType, width, height) = image.Value;
 
         var artwork = new Artwork(
-            profile.Id, request.Title, request.Description, request.CreationDate!.Value, request.OriginalStatus!.Value);
+            profile.Id, request.Title, request.Description, request.CreationDate!.Value, request.OriginalStatus!.Value, request.OriginalLocation);
         upload.Position = 0;
         var storageKey = await storage.SaveAsync(upload, mediaType, cancellationToken);
         var photo = new ArtworkPhoto(artwork.Id, storageKey, mediaType, width, height);
@@ -112,6 +112,56 @@ public sealed class ArtworksController(
 
         return CreatedAtAction(nameof(Get), new { id = artwork.Id }, ArtworkDetails.From(new ArtworkEntry(artwork, photo)));
     }
+
+    [HttpPut("{id:guid}")]
+    public async Task<ActionResult<ArtworkDetails>> UpdateAsync(
+        Guid id, ArtworkUpdate request, CancellationToken cancellationToken)
+    {
+        Guid ownerId = OwnerId;
+        ArtworkEntry? entry = await artworks.FindAsync(ownerId, id, cancellationToken);
+        if (entry is null)
+        {
+            return NotFound();
+        }
+
+        ChildProfile? profile = await profiles.FindAsync(ownerId, entry.Artwork.ChildProfileId, cancellationToken);
+        if (profile is null)
+        {
+            return NotFound();
+        }
+
+        DateOnly today = DateOnly.FromDateTime(clock.GetUtcNow().UtcDateTime);
+        if (request.CreationDate < profile.BirthDate || request.CreationDate > today)
+        {
+            ModelState.AddModelError(nameof(request.CreationDate), "La fecha debe estar entre el nacimiento y hoy.");
+            return ValidationProblem(ModelState);
+        }
+
+        entry.Artwork.UpdateDetails(request.Title, request.Description, request.CreationDate!.Value, request.OriginalStatus!.Value, request.OriginalLocation);
+        try
+        {
+            ArtworkWriteResult result = await artworks.SaveDetailsAsync(ownerId, entry.Artwork, cancellationToken);
+            if (result == ArtworkWriteResult.NotFound)
+            {
+                return NotFound();
+            }
+
+            if (result == ArtworkWriteResult.InvalidDate)
+            {
+                return Problem(statusCode: 409, title: "La fecha de nacimiento ha cambiado. Revisa la fecha de la obra.");
+            }
+
+            return ArtworkDetails.From(entry);
+        }
+        catch (TimeoutException) { return Problem(statusCode: 409, title: "Otro cambio del perfil sigue en curso. Inténtalo de nuevo."); }
+    }
+
+    public sealed record ArtworkUpdate(
+        [Required, StringLength(Artwork.TitleMaxLength)] string Title,
+        [StringLength(Artwork.DescriptionMaxLength)] string? Description,
+        [Required] DateOnly? CreationDate,
+        [Required, EnumDataType(typeof(OriginalStatus))] OriginalStatus? OriginalStatus,
+        [StringLength(Artwork.OriginalLocationMaxLength)] string? OriginalLocation);
 
     [HttpPut("{id:guid}/favorite")]
     public async Task<IActionResult> SetFavoriteAsync(Guid id, FavoriteInput request, CancellationToken cancellationToken)
@@ -254,17 +304,20 @@ public sealed class ArtworksController(
         [Required, EnumDataType(typeof(OriginalStatus))]
         public OriginalStatus? OriginalStatus { get; set; }
 
+        [StringLength(Artwork.OriginalLocationMaxLength)]
+        public string? OriginalLocation { get; set; }
+
         [Required]
         public IFormFile Photo { get; set; } = null!;
     }
 
     public sealed record ArtworkDetails(
         Guid Id, Guid ChildProfileId, string Title, string? Description,
-        DateOnly CreationDate, OriginalStatus OriginalStatus, string PhotoUrl, IReadOnlyList<string> Labels, bool IsFavorite)
+        DateOnly CreationDate, OriginalStatus OriginalStatus, string PhotoUrl, IReadOnlyList<string> Labels, bool IsFavorite, string? OriginalLocation)
     {
         public static ArtworkDetails From(ArtworkEntry entry) => new(
             entry.Artwork.Id, entry.Artwork.ChildProfileId, entry.Artwork.Title,
             entry.Artwork.Description, entry.Artwork.CreationDate, entry.Artwork.OriginalStatus,
-            $"/api/artworks/{entry.Artwork.Id}/photo", entry.Labels, entry.IsFavorite);
+            $"/api/artworks/{entry.Artwork.Id}/photo", entry.Labels, entry.IsFavorite, entry.Artwork.OriginalLocation);
     }
 }

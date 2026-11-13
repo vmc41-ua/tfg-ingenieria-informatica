@@ -39,6 +39,10 @@ namespace ArteInfantil.Infrastructure.Migrations
                         .HasMaxLength(1000)
                         .HasColumnType("nvarchar(1000)");
 
+                    b.Property<string>("OriginalLocation")
+                        .HasMaxLength(160)
+                        .HasColumnType("nvarchar(160)");
+
                     b.Property<byte>("OriginalStatus")
                         .HasColumnType("tinyint");
 

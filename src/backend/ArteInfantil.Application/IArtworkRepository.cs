@@ -12,6 +12,7 @@ public interface IArtworkRepository
     Task<bool> RenameAnnotationAsync(Guid photoId, Guid annotationId, string label, CancellationToken cancellationToken);
     Task<bool> DeleteAnnotationAsync(Guid photoId, Guid annotationId, CancellationToken cancellationToken);
     Task SetFavoriteAsync(Guid ownerId, Guid artworkId, bool isFavorite, CancellationToken cancellationToken);
+    Task<ArtworkWriteResult> SaveDetailsAsync(Guid ownerId, Artwork artwork, CancellationToken cancellationToken);
     Task SaveChangesAsync(CancellationToken cancellationToken);
 }
 
@@ -20,3 +21,5 @@ public sealed record ArtworkEntry(Artwork Artwork, ArtworkPhoto Photo)
     public string[] Labels { get; init; } = [];
     public bool IsFavorite { get; init; }
 }
+
+public enum ArtworkWriteResult { Saved, NotFound, InvalidDate }

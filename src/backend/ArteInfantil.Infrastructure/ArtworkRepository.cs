@@ -1,6 +1,7 @@
 ﻿using ArteInfantil.Application;
 using ArteInfantil.Domain;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.EntityFrameworkCore.Storage;
 using Microsoft.Data.SqlClient;
 
 namespace ArteInfantil.Infrastructure;
@@ -123,6 +124,27 @@ public sealed class ArtworkRepository(FamilyDbContext db) : IArtworkRepository
         {
             db.Entry(favorite).State = EntityState.Detached;
         }
+    }
+
+    public async Task<ArtworkWriteResult> SaveDetailsAsync(Guid ownerId, Artwork artwork, CancellationToken cancellationToken)
+    {
+        await using IDbContextTransaction transaction = await db.Database.BeginTransactionAsync(cancellationToken);
+        await ChildProfileLock.AcquireAsync(db, artwork.ChildProfileId, cancellationToken);
+        ChildProfile? profile = await db.ChildProfiles.AsNoTracking().SingleOrDefaultAsync(
+            profile => profile.Id == artwork.ChildProfileId && profile.OwnerId == ownerId, cancellationToken);
+        if (profile is null || !await db.Artworks.AsNoTracking().AnyAsync(item => item.Id == artwork.Id, cancellationToken))
+        {
+            return ArtworkWriteResult.NotFound;
+        }
+
+        if (artwork.CreationDate < profile.BirthDate)
+        {
+            return ArtworkWriteResult.InvalidDate;
+        }
+
+        await db.SaveChangesAsync(cancellationToken);
+        await transaction.CommitAsync(cancellationToken);
+        return ArtworkWriteResult.Saved;
     }
 
     public Task SaveChangesAsync(CancellationToken cancellationToken) =>

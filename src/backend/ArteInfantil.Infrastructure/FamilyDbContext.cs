@@ -44,6 +44,7 @@ public sealed class FamilyDbContext(DbContextOptions<FamilyDbContext> options)
                 "CK_Artworks_OriginalStatus", "[OriginalStatus] IN (1, 2, 3)"));
             artworks.Property(artwork => artwork.Title).HasMaxLength(Artwork.TitleMaxLength).IsRequired();
             artworks.Property(artwork => artwork.Description).HasMaxLength(Artwork.DescriptionMaxLength);
+            artworks.Property(artwork => artwork.OriginalLocation).HasMaxLength(Artwork.OriginalLocationMaxLength);
             artworks.Property(artwork => artwork.OriginalStatus).HasConversion<byte>();
             artworks.HasOne<ChildProfile>()
                 .WithMany()

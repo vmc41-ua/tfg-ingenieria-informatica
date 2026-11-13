@@ -43,6 +43,7 @@ export type Artwork = {
   description: string | null;
   creationDate: string;
   originalStatus: 1 | 2 | 3;
+  originalLocation: string | null;
   photoUrl: string;
   thumbnailUrl?: string;
   labels?: string[];
@@ -53,3 +54,5 @@ export function dateLabel(date: string) {
   return new Intl.DateTimeFormat("es-ES", { dateStyle: "long", timeZone: "UTC" })
     .format(new Date(date + "T00:00:00Z"));
 }
+
+export const originalStatuses = { 1: "Guardado", 2: "Regalado", 3: "Retirado" };

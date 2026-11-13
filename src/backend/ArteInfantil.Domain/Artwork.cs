@@ -4,8 +4,9 @@ public sealed class Artwork
 {
     public const int TitleMaxLength = 150;
     public const int DescriptionMaxLength = 1000;
+    public const int OriginalLocationMaxLength = 160;
 
-    public Artwork(Guid childProfileId, string title, string? description, DateOnly creationDate, OriginalStatus originalStatus)
+    public Artwork(Guid childProfileId, string title, string? description, DateOnly creationDate, OriginalStatus originalStatus, string? originalLocation = null)
     {
         if (childProfileId == Guid.Empty)
         {
@@ -13,7 +14,7 @@ public sealed class Artwork
         }
 
         ChildProfileId = childProfileId;
-        UpdateDetails(title, description, creationDate, originalStatus);
+        UpdateDetails(title, description, creationDate, originalStatus, originalLocation);
     }
 
     public Guid Id { get; private set; } = Guid.NewGuid();
@@ -22,8 +23,9 @@ public sealed class Artwork
     public string? Description { get; private set; }
     public DateOnly CreationDate { get; private set; }
     public OriginalStatus OriginalStatus { get; private set; }
+    public string? OriginalLocation { get; private set; }
 
-    public void UpdateDetails(string title, string? description, DateOnly creationDate, OriginalStatus originalStatus)
+    public void UpdateDetails(string title, string? description, DateOnly creationDate, OriginalStatus originalStatus, string? originalLocation = null)
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(title);
         var normalizedTitle = title.Trim();
@@ -37,6 +39,12 @@ public sealed class Artwork
             throw new ArgumentOutOfRangeException(nameof(originalStatus), "El estado del original no es válido.");
         }
 
+        string? location = originalStatus == OriginalStatus.Kept && !string.IsNullOrWhiteSpace(originalLocation)
+            ? originalLocation.Trim()
+            : null;
+        ArgumentOutOfRangeException.ThrowIfGreaterThan(location?.Length ?? 0, OriginalLocationMaxLength, nameof(originalLocation));
+
+        OriginalLocation = location;
         Title = normalizedTitle;
         Description = normalizedDescription;
         CreationDate = creationDate;
