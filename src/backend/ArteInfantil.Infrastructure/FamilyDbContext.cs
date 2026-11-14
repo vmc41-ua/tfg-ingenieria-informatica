@@ -22,6 +22,8 @@ public sealed class FamilyDbContext(DbContextOptions<FamilyDbContext> options)
     internal DbSet<ChildProfileAccess> ChildProfileAccesses => Set<ChildProfileAccess>();
     internal DbSet<ChildProfileInvitation> ChildProfileInvitations => Set<ChildProfileInvitation>();
 
+    public DbSet<PendingPhotoDeletion> PendingPhotoDeletions => Set<PendingPhotoDeletion>();
+
     protected override void OnModelCreating(ModelBuilder builder)
     {
         base.OnModelCreating(builder);
@@ -127,5 +129,11 @@ public sealed class FamilyDbContext(DbContextOptions<FamilyDbContext> options)
             invitations.Property(invitation => invitation.CodeHash).HasMaxLength(64).IsUnicode(false);
             invitations.HasOne<ChildProfile>().WithMany().HasForeignKey(invitation => invitation.ProfileId);
         });
+        builder.Entity<PendingPhotoDeletion>(deletions =>
+        {
+            deletions.HasKey(item => item.StorageKey);
+            deletions.Property(item => item.StorageKey).HasMaxLength(ArtworkPhoto.StorageKeyMaxLength);
+        });
+
     }
 }

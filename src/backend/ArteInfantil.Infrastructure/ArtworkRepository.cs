@@ -147,6 +147,39 @@ public sealed class ArtworkRepository(FamilyDbContext db) : IArtworkRepository
         return ArtworkWriteResult.Saved;
     }
 
+    public async Task<bool> DeleteAsync(Guid ownerId, Guid artworkId, CancellationToken cancellationToken)
+    {
+        await using IDbContextTransaction transaction = await db.Database.BeginTransactionAsync(cancellationToken);
+        IQueryable<Artwork> ownedArtwork = db.Artworks.Where(artwork => artwork.Id == artworkId &&
+            db.ChildProfiles.Any(profile => profile.Id == artwork.ChildProfileId && profile.OwnerId == ownerId));
+        Guid profileId = await ownedArtwork.Select(artwork => artwork.ChildProfileId).SingleOrDefaultAsync(cancellationToken);
+        if (profileId == Guid.Empty)
+        {
+            return false;
+        }
+
+        await ChildProfileLock.AcquireAsync(db, profileId, cancellationToken);
+        string? storageKey = await db.ArtworkPhotos
+            .Where(photo => ownedArtwork.Any(artwork => artwork.Id == photo.ArtworkId))
+            .Select(photo => photo.StorageKey)
+            .SingleOrDefaultAsync(cancellationToken);
+
+        if (storageKey is null)
+        {
+            return false;
+        }
+
+        if (await ownedArtwork.ExecuteDeleteAsync(cancellationToken) == 0)
+        {
+            return false;
+        }
+
+        db.PendingPhotoDeletions.Add(new PendingPhotoDeletion { StorageKey = storageKey });
+        await db.SaveChangesAsync(cancellationToken);
+        await transaction.CommitAsync(cancellationToken);
+        return true;
+    }
+
     public Task SaveChangesAsync(CancellationToken cancellationToken) =>
         db.SaveChangesAsync(cancellationToken);
 

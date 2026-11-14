@@ -113,6 +113,13 @@ public sealed class ArtworksController(
         return CreatedAtAction(nameof(Get), new { id = artwork.Id }, ArtworkDetails.From(new ArtworkEntry(artwork, photo)));
     }
 
+    [HttpDelete("{id:guid}")]
+    public async Task<IActionResult> DeleteAsync(Guid id, CancellationToken cancellationToken)
+    {
+        try { return await artworks.DeleteAsync(OwnerId, id, cancellationToken) ? NoContent() : NotFound(); }
+        catch (TimeoutException) { return Problem(statusCode: 409, title: "Otro cambio del perfil sigue en curso. Inténtalo de nuevo."); }
+    }
+
     [HttpPut("{id:guid}")]
     public async Task<ActionResult<ArtworkDetails>> UpdateAsync(
         Guid id, ArtworkUpdate request, CancellationToken cancellationToken)

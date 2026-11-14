@@ -325,6 +325,17 @@ namespace ArteInfantil.Infrastructure.Migrations
                     b.ToTable("FavoriteArtworks");
                 });
 
+            modelBuilder.Entity("ArteInfantil.Infrastructure.PendingPhotoDeletion", b =>
+                {
+                    b.Property<string>("StorageKey")
+                        .HasMaxLength(256)
+                        .HasColumnType("nvarchar(256)");
+
+                    b.HasKey("StorageKey");
+
+                    b.ToTable("PendingPhotoDeletions");
+                });
+
             modelBuilder.Entity("Microsoft.AspNetCore.Identity.IdentityUserClaim<System.Guid>", b =>
                 {
                     b.Property<int>("Id")
