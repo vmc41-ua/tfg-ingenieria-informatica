@@ -34,4 +34,23 @@ public sealed class ArtworkPhoto
     public string MediaType { get; private set; }
     public int PixelWidth { get; private set; }
     public int PixelHeight { get; private set; }
+    public decimal CropX { get; private set; }
+    public decimal CropY { get; private set; }
+    public decimal CropWidth { get; private set; } = 1;
+    public decimal CropHeight { get; private set; } = 1;
+    public int QuarterTurns { get; private set; }
+
+    public void Adjust(decimal x, decimal y, decimal width, decimal height, int quarterTurns)
+    {
+        if (x < 0 || y < 0 || width <= 0 || height <= 0 || x + width > 1 || y + height > 1 || quarterTurns is < 0 or > 3)
+        {
+            throw new ArgumentException("El recorte debe quedar dentro de la fotografía y el giro debe estar entre 0 y 3 cuartos de vuelta.");
+        }
+
+        CropX = x;
+        CropY = y;
+        CropWidth = width;
+        CropHeight = height;
+        QuarterTurns = quarterTurns;
+    }
 }

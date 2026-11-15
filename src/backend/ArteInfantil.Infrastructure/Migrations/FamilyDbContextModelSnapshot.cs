@@ -91,6 +91,26 @@ namespace ArteInfantil.Infrastructure.Migrations
                     b.Property<Guid>("ArtworkId")
                         .HasColumnType("uniqueidentifier");
 
+                    b.Property<decimal>("CropHeight")
+                        .ValueGeneratedOnAdd()
+                        .HasPrecision(7, 6)
+                        .HasColumnType("decimal(7,6)")
+                        .HasDefaultValue(1m);
+
+                    b.Property<decimal>("CropWidth")
+                        .ValueGeneratedOnAdd()
+                        .HasPrecision(7, 6)
+                        .HasColumnType("decimal(7,6)")
+                        .HasDefaultValue(1m);
+
+                    b.Property<decimal>("CropX")
+                        .HasPrecision(7, 6)
+                        .HasColumnType("decimal(7,6)");
+
+                    b.Property<decimal>("CropY")
+                        .HasPrecision(7, 6)
+                        .HasColumnType("decimal(7,6)");
+
                     b.Property<string>("MediaType")
                         .IsRequired()
                         .HasMaxLength(32)
@@ -100,6 +120,9 @@ namespace ArteInfantil.Infrastructure.Migrations
                         .HasColumnType("int");
 
                     b.Property<int>("PixelWidth")
+                        .HasColumnType("int");
+
+                    b.Property<int>("QuarterTurns")
                         .HasColumnType("int");
 
                     b.Property<string>("StorageKey")
@@ -117,6 +140,8 @@ namespace ArteInfantil.Infrastructure.Migrations
 
                     b.ToTable("ArtworkPhotos", t =>
                         {
+                            t.HasCheckConstraint("CK_ArtworkPhotos_Crop", "[CropX] >= 0 AND [CropY] >= 0 AND [CropWidth] > 0 AND [CropHeight] > 0 AND [CropX] + [CropWidth] <= 1 AND [CropY] + [CropHeight] <= 1 AND [QuarterTurns] BETWEEN 0 AND 3");
+
                             t.HasCheckConstraint("CK_ArtworkPhotos_Dimensions", "[PixelWidth] > 0 AND [PixelHeight] > 0");
 
                             t.HasCheckConstraint("CK_ArtworkPhotos_MediaType", "[MediaType] IN ('image/jpeg', 'image/png')");

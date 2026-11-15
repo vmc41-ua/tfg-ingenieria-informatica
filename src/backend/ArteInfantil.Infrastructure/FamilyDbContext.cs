@@ -62,6 +62,12 @@ public sealed class FamilyDbContext(DbContextOptions<FamilyDbContext> options)
                 table.HasCheckConstraint("CK_ArtworkPhotos_Dimensions", "[PixelWidth] > 0 AND [PixelHeight] > 0");
             });
 
+            photos.Property(photo => photo.CropX).HasPrecision(7, 6);
+            photos.Property(photo => photo.CropY).HasPrecision(7, 6);
+            photos.Property(photo => photo.CropWidth).HasPrecision(7, 6).HasDefaultValue(1m);
+            photos.Property(photo => photo.CropHeight).HasPrecision(7, 6).HasDefaultValue(1m);
+            photos.ToTable(table => table.HasCheckConstraint("CK_ArtworkPhotos_Crop",
+                "[CropX] >= 0 AND [CropY] >= 0 AND [CropWidth] > 0 AND [CropHeight] > 0 AND [CropX] + [CropWidth] <= 1 AND [CropY] + [CropHeight] <= 1 AND [QuarterTurns] BETWEEN 0 AND 3"));
             photos.Property(photo => photo.StorageKey).HasMaxLength(ArtworkPhoto.StorageKeyMaxLength).IsRequired();
             photos.Property(photo => photo.MediaType).HasMaxLength(32).IsRequired();
             photos.HasIndex(photo => photo.StorageKey).IsUnique();

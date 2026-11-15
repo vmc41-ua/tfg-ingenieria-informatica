@@ -1,0 +1,88 @@
+﻿using ArteInfantil.Domain;
+using SkiaSharp;
+
+namespace ArteInfantil.Api
+{
+    internal static class PhotoPreviewRenderer
+    {
+        private static readonly SemaphoreSlim _slots = new(2);
+
+        public static async Task<byte[]?> RenderAsync(Stream source, ArtworkPhoto photo, CancellationToken cancellationToken, int maximumDimension = 1600)
+        {
+            await _slots.WaitAsync(cancellationToken);
+            try
+            {
+                cancellationToken.ThrowIfCancellationRequested();
+                byte[]? result = Render(source, photo, maximumDimension);
+                cancellationToken.ThrowIfCancellationRequested();
+                return result;
+            }
+            finally { _slots.Release(); }
+        }
+
+        private static byte[]? Render(Stream source, ArtworkPhoto photo, int maximumDimension)
+        {
+            using SKCodec? codec = SKCodec.Create(source);
+            if (codec is null)
+            {
+                return null;
+            }
+
+            float scale = Math.Min(1f, (float)maximumDimension / Math.Max(codec.Info.Width, codec.Info.Height));
+            SKSizeI size = codec.GetScaledDimensions(scale);
+            using SKBitmap decoded = new(new SKImageInfo(size.Width, size.Height, SKColorType.Bgra8888, SKAlphaType.Premul));
+            if (codec.GetPixels(decoded.Info, decoded.GetPixels()) != SKCodecResult.Success)
+            {
+                return null;
+            }
+
+            using SKBitmap normalized = NormalizeOrientation(decoded, codec.EncodedOrigin, maximumDimension);
+            int left = (int)Math.Floor(photo.CropX * normalized.Width);
+            int top = (int)Math.Floor(photo.CropY * normalized.Height);
+            int right = Math.Min(normalized.Width, (int)Math.Ceiling((photo.CropX + photo.CropWidth) * normalized.Width));
+            int bottom = Math.Min(normalized.Height, (int)Math.Ceiling((photo.CropY + photo.CropHeight) * normalized.Height));
+            int width = right - left;
+            int height = bottom - top;
+            bool swapped = photo.QuarterTurns % 2 == 1;
+            using SKBitmap result = new(swapped ? height : width, swapped ? width : height);
+            using (SKCanvas canvas = new(result))
+            {
+                canvas.Clear(SKColors.Transparent);
+                canvas.Translate(result.Width / 2f, result.Height / 2f);
+                canvas.RotateDegrees(photo.QuarterTurns * 90);
+                canvas.DrawBitmap(normalized, new SKRect(left, top, right, bottom), new SKRect(-width / 2f, -height / 2f, width / 2f, height / 2f), new SKSamplingOptions(SKFilterMode.Linear, SKMipmapMode.None), null);
+            }
+
+            using SKImage image = SKImage.FromBitmap(result);
+            using SKData data = image.Encode(photo.MediaType == "image/png" ? SKEncodedImageFormat.Png : SKEncodedImageFormat.Jpeg, 90);
+            return data?.ToArray();
+        }
+
+        private static SKBitmap NormalizeOrientation(SKBitmap source, SKEncodedOrigin origin, int maximumDimension)
+        {
+            int width = source.Width;
+            int height = source.Height;
+            bool swapped = origin is SKEncodedOrigin.LeftTop or SKEncodedOrigin.RightTop or SKEncodedOrigin.RightBottom or SKEncodedOrigin.LeftBottom;
+            float scale = Math.Min(1f, (float)maximumDimension / Math.Max(width, height));
+            SKBitmap result = new(Math.Max(1, (int)Math.Round((swapped ? height : width) * scale)),
+                Math.Max(1, (int)Math.Round((swapped ? width : height) * scale)));
+            SKMatrix transform = origin switch
+            {
+                SKEncodedOrigin.TopRight => new SKMatrix(-1, 0, width, 0, 1, 0, 0, 0, 1),
+                SKEncodedOrigin.BottomRight => new SKMatrix(-1, 0, width, 0, -1, height, 0, 0, 1),
+                SKEncodedOrigin.BottomLeft => new SKMatrix(1, 0, 0, 0, -1, height, 0, 0, 1),
+                SKEncodedOrigin.LeftTop => new SKMatrix(0, 1, 0, 1, 0, 0, 0, 0, 1),
+                SKEncodedOrigin.RightTop => new SKMatrix(0, -1, height, 1, 0, 0, 0, 0, 1),
+                SKEncodedOrigin.RightBottom => new SKMatrix(0, -1, height, -1, 0, width, 0, 0, 1),
+                SKEncodedOrigin.LeftBottom => new SKMatrix(0, 1, 0, -1, 0, width, 0, 0, 1),
+                _ => SKMatrix.Identity,
+            };
+            using SKCanvas canvas = new(result);
+            canvas.Clear(SKColors.Transparent);
+            canvas.Scale(scale);
+            canvas.Concat(transform);
+            canvas.DrawBitmap(source, 0, 0, new SKSamplingOptions(SKFilterMode.Linear, SKMipmapMode.None));
+            return result;
+        }
+    }
+}
