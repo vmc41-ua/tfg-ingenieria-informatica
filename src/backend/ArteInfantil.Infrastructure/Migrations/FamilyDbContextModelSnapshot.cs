@@ -35,6 +35,10 @@ namespace ArteInfantil.Infrastructure.Migrations
                     b.Property<DateOnly>("CreationDate")
                         .HasColumnType("date");
 
+                    b.Property<string>("CreationPlace")
+                        .HasMaxLength(160)
+                        .HasColumnType("nvarchar(160)");
+
                     b.Property<string>("Description")
                         .HasMaxLength(1000)
                         .HasColumnType("nvarchar(1000)");

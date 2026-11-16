@@ -2,11 +2,12 @@
 import { Field } from "./form-validation";
 import DateField from "./date-field";
 import OriginalStatus from "./original-status";
+import CreationPlace from "./creation-place";
 import type { Artwork, Profile } from "./api";
 
 export type ArtworkFieldsValue = {
   title: string; description: string; childProfileId: string;
-  creationDate: string; originalStatus: Artwork["originalStatus"]; originalLocation: string;
+  creationDate: string; originalStatus: Artwork["originalStatus"]; originalLocation: string; creationPlace: string;
 };
 
 export default function ArtworkFields({ value, profiles, onChange }: {
@@ -25,6 +26,7 @@ export default function ArtworkFields({ value, profiles, onChange }: {
     <div className="form-grid draft-record">
       <h2>Detalles</h2>
       <DateField label="Fecha de creación" value={value.creationDate} min={profiles.find(profile => profile.id === value.childProfileId)?.birthDate} required onChange={creationDate => onChange({ creationDate })} />
+      <CreationPlace value={value.creationPlace} onChange={creationPlace => onChange({ creationPlace })} />
       <OriginalStatus value={value.originalStatus} onChange={originalStatus => onChange({ originalStatus })} />
       {value.originalStatus === 1 && <Field>Ubicación del original<input value={value.originalLocation} maxLength={160} placeholder="Por ejemplo, carpeta azul del armario" onChange={event => onChange({ originalLocation: event.target.value })} /></Field>}
     </div>

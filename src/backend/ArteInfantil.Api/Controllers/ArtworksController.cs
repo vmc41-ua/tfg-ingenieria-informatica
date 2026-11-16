@@ -97,7 +97,7 @@ public sealed class ArtworksController(
         var (mediaType, width, height) = image.Value;
 
         var artwork = new Artwork(
-            profile.Id, request.Title, request.Description, request.CreationDate!.Value, request.OriginalStatus!.Value, request.OriginalLocation);
+            profile.Id, request.Title, request.Description, request.CreationDate!.Value, request.OriginalStatus!.Value, request.OriginalLocation, request.CreationPlace);
         upload.Position = 0;
         var storageKey = await storage.SaveAsync(upload, mediaType, cancellationToken);
         var photo = new ArtworkPhoto(artwork.Id, storageKey, mediaType, width, height);
@@ -168,7 +168,7 @@ public sealed class ArtworksController(
             }
         }
 
-        entry.Artwork.UpdateDetails(request.Title, request.Description, request.CreationDate!.Value, request.OriginalStatus!.Value, request.OriginalLocation);
+        entry.Artwork.UpdateDetails(request.Title, request.Description, request.CreationDate!.Value, request.OriginalStatus!.Value, request.OriginalLocation, request.CreationPlace);
         try
         {
             ArtworkWriteResult result = await artworks.SaveDetailsAsync(ownerId, entry.Artwork, cancellationToken);
@@ -193,6 +193,7 @@ public sealed class ArtworksController(
         [Required] DateOnly? CreationDate,
         [Required, EnumDataType(typeof(OriginalStatus))] OriginalStatus? OriginalStatus,
         [StringLength(Artwork.OriginalLocationMaxLength)] string? OriginalLocation,
+        [StringLength(Artwork.CreationPlaceMaxLength)] string? CreationPlace,
         PhotoAdjustmentInput? Adjustment = null);
 
     [HttpPut("{id:guid}/favorite")]
@@ -426,13 +427,16 @@ public sealed class ArtworksController(
         [StringLength(Artwork.OriginalLocationMaxLength)]
         public string? OriginalLocation { get; set; }
 
+        [StringLength(Artwork.CreationPlaceMaxLength)]
+        public string? CreationPlace { get; set; }
+
         [Required]
         public IFormFile Photo { get; set; } = null!;
     }
 
     public sealed record ArtworkDetails(
         Guid Id, Guid ChildProfileId, string Title, string? Description,
-        DateOnly CreationDate, OriginalStatus OriginalStatus, string PhotoUrl, IReadOnlyList<string> Labels, bool IsFavorite, string? OriginalLocation, string PreviewUrl, PhotoAdjustmentDetails Adjustment, string ThumbnailUrl)
+        DateOnly CreationDate, OriginalStatus OriginalStatus, string PhotoUrl, IReadOnlyList<string> Labels, bool IsFavorite, string? OriginalLocation, string PreviewUrl, PhotoAdjustmentDetails Adjustment, string ThumbnailUrl, string? CreationPlace)
     {
         public static ArtworkDetails From(ArtworkEntry entry) => new(
             entry.Artwork.Id, entry.Artwork.ChildProfileId, entry.Artwork.Title,
@@ -440,6 +444,6 @@ public sealed class ArtworksController(
             $"/api/artworks/{entry.Artwork.Id}/photo", entry.Labels, entry.IsFavorite, entry.Artwork.OriginalLocation,
             FormattableString.Invariant($"/api/artworks/{entry.Artwork.Id}/preview?v={entry.Photo.CropX}-{entry.Photo.CropY}-{entry.Photo.CropWidth}-{entry.Photo.CropHeight}-{entry.Photo.QuarterTurns}"),
             new PhotoAdjustmentDetails(entry.Photo.CropX, entry.Photo.CropY, entry.Photo.CropWidth, entry.Photo.CropHeight, entry.Photo.QuarterTurns),
-            FormattableString.Invariant($"/api/artworks/{entry.Artwork.Id}/thumbnail?v={entry.Photo.CropX}-{entry.Photo.CropY}-{entry.Photo.CropWidth}-{entry.Photo.CropHeight}-{entry.Photo.QuarterTurns}"));
+            FormattableString.Invariant($"/api/artworks/{entry.Artwork.Id}/thumbnail?v={entry.Photo.CropX}-{entry.Photo.CropY}-{entry.Photo.CropWidth}-{entry.Photo.CropHeight}-{entry.Photo.QuarterTurns}"), entry.Artwork.CreationPlace);
     }
 }

@@ -47,6 +47,7 @@ public sealed class FamilyDbContext(DbContextOptions<FamilyDbContext> options)
             artworks.Property(artwork => artwork.Title).HasMaxLength(Artwork.TitleMaxLength).IsRequired();
             artworks.Property(artwork => artwork.Description).HasMaxLength(Artwork.DescriptionMaxLength);
             artworks.Property(artwork => artwork.OriginalLocation).HasMaxLength(Artwork.OriginalLocationMaxLength);
+            artworks.Property(artwork => artwork.CreationPlace).HasMaxLength(Artwork.CreationPlaceMaxLength);
             artworks.Property(artwork => artwork.OriginalStatus).HasConversion<byte>();
             artworks.HasOne<ChildProfile>()
                 .WithMany()

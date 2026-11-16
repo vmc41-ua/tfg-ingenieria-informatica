@@ -5,8 +5,9 @@ public sealed class Artwork
     public const int TitleMaxLength = 150;
     public const int DescriptionMaxLength = 1000;
     public const int OriginalLocationMaxLength = 160;
+    public const int CreationPlaceMaxLength = 160;
 
-    public Artwork(Guid childProfileId, string title, string? description, DateOnly creationDate, OriginalStatus originalStatus, string? originalLocation = null)
+    public Artwork(Guid childProfileId, string title, string? description, DateOnly creationDate, OriginalStatus originalStatus, string? originalLocation = null, string? creationPlace = null)
     {
         if (childProfileId == Guid.Empty)
         {
@@ -14,7 +15,7 @@ public sealed class Artwork
         }
 
         ChildProfileId = childProfileId;
-        UpdateDetails(title, description, creationDate, originalStatus, originalLocation);
+        UpdateDetails(title, description, creationDate, originalStatus, originalLocation, creationPlace);
     }
 
     public Guid Id { get; private set; } = Guid.NewGuid();
@@ -24,8 +25,9 @@ public sealed class Artwork
     public DateOnly CreationDate { get; private set; }
     public OriginalStatus OriginalStatus { get; private set; }
     public string? OriginalLocation { get; private set; }
+    public string? CreationPlace { get; private set; }
 
-    public void UpdateDetails(string title, string? description, DateOnly creationDate, OriginalStatus originalStatus, string? originalLocation = null)
+    public void UpdateDetails(string title, string? description, DateOnly creationDate, OriginalStatus originalStatus, string? originalLocation = null, string? creationPlace = null)
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(title);
         var normalizedTitle = title.Trim();
@@ -44,6 +46,9 @@ public sealed class Artwork
             : null;
         ArgumentOutOfRangeException.ThrowIfGreaterThan(location?.Length ?? 0, OriginalLocationMaxLength, nameof(originalLocation));
 
+        string? place = string.IsNullOrWhiteSpace(creationPlace) ? null : creationPlace.Trim();
+        ArgumentOutOfRangeException.ThrowIfGreaterThan(place?.Length ?? 0, CreationPlaceMaxLength, nameof(creationPlace));
+        CreationPlace = place;
         OriginalLocation = location;
         Title = normalizedTitle;
         Description = normalizedDescription;

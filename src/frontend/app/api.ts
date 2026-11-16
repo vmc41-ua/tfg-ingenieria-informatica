@@ -44,6 +44,7 @@ export type Artwork = {
   creationDate: string;
   originalStatus: 1 | 2 | 3;
   originalLocation: string | null;
+  creationPlace?: string | null;
   photoUrl: string;
   thumbnailUrl?: string;
   labels?: string[];

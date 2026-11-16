@@ -34,7 +34,7 @@ export default function ArtworkUpload({ profiles, onSaved, onDone, onBusyChange,
       }
       selected.push({
         id: crypto.randomUUID(), file, title: "", description: "",
-        childProfileId: profiles[0]?.id ?? "", creationDate: localDate(), originalStatus: 1, originalLocation: "", error: "",
+        childProfileId: profiles[0]?.id ?? "", creationDate: localDate(), originalStatus: 1, originalLocation: "", creationPlace: "", error: "",
       });
     }
     setDrafts(items => [...items, ...selected.filter(file =>
@@ -62,6 +62,7 @@ export default function ArtworkUpload({ profiles, onSaved, onDone, onBusyChange,
         data.set("creationDate", draft.creationDate);
         data.set("originalStatus", String(draft.originalStatus));
         data.set("originalLocation", draft.originalLocation);
+        data.set("creationPlace", draft.creationPlace);
         try {
           const artwork = await api<Artwork>("/artworks", "POST", data);
           onSaved(artwork);
