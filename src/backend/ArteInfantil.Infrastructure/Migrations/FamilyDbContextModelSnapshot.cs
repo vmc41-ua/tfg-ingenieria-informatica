@@ -152,6 +152,27 @@ namespace ArteInfantil.Infrastructure.Migrations
                         });
                 });
 
+            modelBuilder.Entity("ArteInfantil.Domain.ArtworkVoiceNote", b =>
+                {
+                    b.Property<Guid>("ArtworkId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<byte[]>("Content")
+                        .IsRequired()
+                        .HasColumnType("varbinary(max)");
+
+                    b.Property<decimal>("DurationSeconds")
+                        .HasPrecision(12, 6)
+                        .HasColumnType("decimal(12,6)");
+
+                    b.HasKey("ArtworkId");
+
+                    b.ToTable("ArtworkVoiceNotes", t =>
+                        {
+                            t.HasCheckConstraint("CK_ArtworkVoiceNotes_Content", "DATALENGTH([Content]) > 44 AND DATALENGTH([Content]) <= 10485760 AND [DurationSeconds] > 0 AND [DurationSeconds] <= 120");
+                        });
+                });
+
             modelBuilder.Entity("ArteInfantil.Domain.ChildProfile", b =>
                 {
                     b.Property<Guid>("Id")
@@ -452,6 +473,15 @@ namespace ArteInfantil.Infrastructure.Migrations
                     b.HasOne("ArteInfantil.Domain.Artwork", null)
                         .WithOne()
                         .HasForeignKey("ArteInfantil.Domain.ArtworkPhoto", "ArtworkId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+                });
+
+            modelBuilder.Entity("ArteInfantil.Domain.ArtworkVoiceNote", b =>
+                {
+                    b.HasOne("ArteInfantil.Domain.Artwork", null)
+                        .WithOne()
+                        .HasForeignKey("ArteInfantil.Domain.ArtworkVoiceNote", "ArtworkId")
                         .OnDelete(DeleteBehavior.Cascade)
                         .IsRequired();
                 });

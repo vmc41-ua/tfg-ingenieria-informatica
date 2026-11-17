@@ -21,6 +21,7 @@ public sealed record ArtworkEntry(Artwork Artwork, ArtworkPhoto Photo)
 {
     public string[] Labels { get; init; } = [];
     public bool IsFavorite { get; init; }
+    public bool HasVoiceNote { get; init; }
 }
 
 public enum ArtworkWriteResult { Saved, NotFound, InvalidDate }

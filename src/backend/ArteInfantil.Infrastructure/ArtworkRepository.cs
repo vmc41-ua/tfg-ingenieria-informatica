@@ -17,7 +17,8 @@ public sealed class ArtworkRepository(FamilyDbContext db) : IArtworkRepository
             select new ArtworkEntry(artwork, photo)
             {
                 IsFavorite = db.FavoriteArtworks.Any(favorite =>
-                    favorite.AccountId == ownerId && favorite.ArtworkId == artwork.Id)
+                    favorite.AccountId == ownerId && favorite.ArtworkId == artwork.Id),
+                HasVoiceNote = db.ArtworkVoiceNotes.Any(note => note.ArtworkId == artwork.Id)
             };
 
         var results = await entries.ToListAsync(cancellationToken);
@@ -39,7 +40,8 @@ public sealed class ArtworkRepository(FamilyDbContext db) : IArtworkRepository
             select new ArtworkEntry(artwork, photo)
             {
                 IsFavorite = db.FavoriteArtworks.Any(favorite =>
-                    favorite.AccountId == ownerId && favorite.ArtworkId == artwork.Id)
+                    favorite.AccountId == ownerId && favorite.ArtworkId == artwork.Id),
+                HasVoiceNote = db.ArtworkVoiceNotes.Any(note => note.ArtworkId == artwork.Id)
             };
 
         var entry = await entries.SingleOrDefaultAsync(cancellationToken);

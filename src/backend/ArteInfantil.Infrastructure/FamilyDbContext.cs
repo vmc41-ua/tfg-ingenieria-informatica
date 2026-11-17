@@ -24,6 +24,8 @@ public sealed class FamilyDbContext(DbContextOptions<FamilyDbContext> options)
 
     public DbSet<PendingPhotoDeletion> PendingPhotoDeletions => Set<PendingPhotoDeletion>();
 
+    public DbSet<ArtworkVoiceNote> ArtworkVoiceNotes => Set<ArtworkVoiceNote>();
+
     protected override void OnModelCreating(ModelBuilder builder)
     {
         base.OnModelCreating(builder);
@@ -140,6 +142,16 @@ public sealed class FamilyDbContext(DbContextOptions<FamilyDbContext> options)
         {
             deletions.HasKey(item => item.StorageKey);
             deletions.Property(item => item.StorageKey).HasMaxLength(ArtworkPhoto.StorageKeyMaxLength);
+        });
+
+        builder.Entity<ArtworkVoiceNote>(notes =>
+        {
+            notes.HasKey(note => note.ArtworkId);
+            notes.Property(note => note.Content).IsRequired().HasColumnType("varbinary(max)");
+            notes.Property(note => note.DurationSeconds).HasPrecision(12, 6);
+            notes.HasOne<Artwork>().WithOne().HasForeignKey<ArtworkVoiceNote>(note => note.ArtworkId);
+            notes.ToTable(table => table.HasCheckConstraint("CK_ArtworkVoiceNotes_Content",
+                "DATALENGTH([Content]) > 44 AND DATALENGTH([Content]) <= 10485760 AND [DurationSeconds] > 0 AND [DurationSeconds] <= 120"));
         });
 
     }

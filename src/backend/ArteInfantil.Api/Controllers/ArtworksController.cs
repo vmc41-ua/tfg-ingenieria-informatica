@@ -436,7 +436,7 @@ public sealed class ArtworksController(
 
     public sealed record ArtworkDetails(
         Guid Id, Guid ChildProfileId, string Title, string? Description,
-        DateOnly CreationDate, OriginalStatus OriginalStatus, string PhotoUrl, IReadOnlyList<string> Labels, bool IsFavorite, string? OriginalLocation, string PreviewUrl, PhotoAdjustmentDetails Adjustment, string ThumbnailUrl, string? CreationPlace)
+        DateOnly CreationDate, OriginalStatus OriginalStatus, string PhotoUrl, IReadOnlyList<string> Labels, bool IsFavorite, string? OriginalLocation, string PreviewUrl, PhotoAdjustmentDetails Adjustment, string ThumbnailUrl, string? CreationPlace, bool HasVoiceNote)
     {
         public static ArtworkDetails From(ArtworkEntry entry) => new(
             entry.Artwork.Id, entry.Artwork.ChildProfileId, entry.Artwork.Title,
@@ -444,6 +444,6 @@ public sealed class ArtworksController(
             $"/api/artworks/{entry.Artwork.Id}/photo", entry.Labels, entry.IsFavorite, entry.Artwork.OriginalLocation,
             FormattableString.Invariant($"/api/artworks/{entry.Artwork.Id}/preview?v={entry.Photo.CropX}-{entry.Photo.CropY}-{entry.Photo.CropWidth}-{entry.Photo.CropHeight}-{entry.Photo.QuarterTurns}"),
             new PhotoAdjustmentDetails(entry.Photo.CropX, entry.Photo.CropY, entry.Photo.CropWidth, entry.Photo.CropHeight, entry.Photo.QuarterTurns),
-            FormattableString.Invariant($"/api/artworks/{entry.Artwork.Id}/thumbnail?v={entry.Photo.CropX}-{entry.Photo.CropY}-{entry.Photo.CropWidth}-{entry.Photo.CropHeight}-{entry.Photo.QuarterTurns}"), entry.Artwork.CreationPlace);
+            FormattableString.Invariant($"/api/artworks/{entry.Artwork.Id}/thumbnail?v={entry.Photo.CropX}-{entry.Photo.CropY}-{entry.Photo.CropWidth}-{entry.Photo.CropHeight}-{entry.Photo.QuarterTurns}"), entry.Artwork.CreationPlace, entry.HasVoiceNote);
     }
 }
