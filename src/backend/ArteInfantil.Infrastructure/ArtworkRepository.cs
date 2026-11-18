@@ -171,6 +171,7 @@ public sealed class ArtworkRepository(FamilyDbContext db) : IArtworkRepository
             return false;
         }
 
+        await db.ArtworkLinks.Where(link => link.SketchId == artworkId || link.FinishedId == artworkId).ExecuteDeleteAsync(cancellationToken);
         if (await ownedArtwork.ExecuteDeleteAsync(cancellationToken) == 0)
         {
             return false;

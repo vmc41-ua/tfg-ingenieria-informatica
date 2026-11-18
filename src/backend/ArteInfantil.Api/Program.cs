@@ -12,6 +12,7 @@ builder.Services.AddDbContext<FamilyDbContext>(options => options.UseSqlServer(c
 builder.Services.AddScoped<IChildProfileRepository, ChildProfileRepository>();
 builder.Services.AddScoped<IChildProfileSharing, ChildProfileSharing>();
 builder.Services.AddScoped<IArtworkRepository, ArtworkRepository>();
+builder.Services.AddScoped<IArtworkLinkRepository, ArtworkLinkRepository>();
 builder.Services.AddScoped<IArtworkVoiceNoteRepository, ArtworkVoiceNoteRepository>();
 builder.Services.AddSingleton<IAudioConverter, FfmpegAudioConverter>();
 builder.Services.AddScoped<IArtworkCollectionRepository, ArtworkCollectionRepository>();

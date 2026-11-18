@@ -26,6 +26,8 @@ public sealed class FamilyDbContext(DbContextOptions<FamilyDbContext> options)
 
     public DbSet<ArtworkVoiceNote> ArtworkVoiceNotes => Set<ArtworkVoiceNote>();
 
+    public DbSet<ArtworkLink> ArtworkLinks => Set<ArtworkLink>();
+
     protected override void OnModelCreating(ModelBuilder builder)
     {
         base.OnModelCreating(builder);
@@ -152,6 +154,15 @@ public sealed class FamilyDbContext(DbContextOptions<FamilyDbContext> options)
             notes.HasOne<Artwork>().WithOne().HasForeignKey<ArtworkVoiceNote>(note => note.ArtworkId);
             notes.ToTable(table => table.HasCheckConstraint("CK_ArtworkVoiceNotes_Content",
                 "DATALENGTH([Content]) > 44 AND DATALENGTH([Content]) <= 10485760 AND [DurationSeconds] > 0 AND [DurationSeconds] <= 120"));
+        });
+
+        builder.Entity<ArtworkLink>(links =>
+        {
+            links.HasKey(link => new { link.SketchId, link.FinishedId });
+            links.HasIndex(link => link.FinishedId);
+            links.HasOne<Artwork>().WithMany().HasForeignKey(link => link.SketchId).OnDelete(DeleteBehavior.NoAction);
+            links.HasOne<Artwork>().WithMany().HasForeignKey(link => link.FinishedId).OnDelete(DeleteBehavior.NoAction);
+            links.ToTable(table => table.HasCheckConstraint("CK_ArtworkLinks_Different", "[SketchId] <> [FinishedId]"));
         });
 
     }
