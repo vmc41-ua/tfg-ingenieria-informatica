@@ -47,6 +47,7 @@ export type Artwork = {
   creationPlace?: string | null;
   photoUrl: string;
   thumbnailUrl?: string;
+  previewUrl?: string;
   labels?: string[];
   isFavorite?: boolean;
 };

@@ -4,6 +4,8 @@ import Image from "next/image";
 import { useEffect, useRef, useState, type FormEvent } from "react";
 import DateField from "./date-field";
 import ArtworkUpload from "./artwork-upload";
+import ArtworkCollections from "./artwork-collections";
+import ArtworkMembership from "./artwork-membership";
 import OutlineIcon from "./outline-icon";
 import { Field, ValidatedForm } from "./form-validation";
 import { api, ApiError, dateLabel, type Artwork, type Profile } from "./api";
@@ -15,7 +17,10 @@ export default function Home() {
   const [accessErrors, setAccessErrors] = useState<Record<string, string>>({});
   const [profiles, setProfiles] = useState<Profile[]>([]);
   const [artworks, setArtworks] = useState<Artwork[]>([]);
-  const [panel, setPanel] = useState<"gallery" | "profiles" | "upload">("gallery");
+  const [panel, setPanel] = useState<"gallery" | "profiles" | "upload" | "collections">("gallery");
+  const [collectionView, setCollectionView] = useState<string | null>(null);
+  const [selectedArtwork, setSelectedArtwork] = useState<Artwork | null>(null);
+  const detailHeading = useRef<HTMLHeadingElement>(null);
   const [search, setSearch] = useState("");
   const [child, setChild] = useState("");
   const [status, setStatus] = useState("");
@@ -31,6 +36,40 @@ export default function Home() {
   const [error, setError] = useState("");
   const [notice, setNotice] = useState("");
   const profileFormHeading = useRef<HTMLHeadingElement>(null);
+
+
+  function rememberCollection(id: string | null, origin: "gallery" | "collections") {
+    const url = new URL(window.location.href);
+    if (id && id !== "new") url.searchParams.set("collection", id);
+    else url.searchParams.delete("collection");
+    if (origin === "collections") url.searchParams.set("section", origin);
+    else url.searchParams.delete("section");
+    if (url.href !== window.location.href) window.history.pushState(null, "", url);
+  }
+
+  useEffect(() => {
+    function restoreCollection() {
+      const params = new URLSearchParams(window.location.search);
+      const id = params.get("collection");
+      setCollectionView(id && /^[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}$/i.test(id) ? id : null);
+      setPanel(params.get("section") === "collections" ? "collections" : "gallery");
+      setSelectedArtwork(null);
+    }
+    restoreCollection();
+    window.addEventListener("popstate", restoreCollection);
+    return () => window.removeEventListener("popstate", restoreCollection);
+  }, []);
+
+  useEffect(() => { if (selectedArtwork) detailHeading.current?.focus(); }, [selectedArtwork?.id]);
+
+  function showCollections() {
+    setPanel("collections");
+    setCollectionView(null);
+    setSelectedArtwork(null);
+    setError("");
+    setNotice("");
+    rememberCollection(null, "collections");
+  }
 
   useEffect(() => {
     let active = true;
@@ -110,6 +149,9 @@ export default function Home() {
   }
 
   function navigate(showForm: boolean, profile: Profile | null = null) {
+    setCollectionView(null);
+    setSelectedArtwork(null);
+    rememberCollection(null, "gallery");
     setPanel("profiles");
     setFormOpen(showForm);
     setEditing(profile);
@@ -166,6 +208,9 @@ export default function Home() {
   }).sort((a, b) => order === "oldest" ? a.creationDate.localeCompare(b.creationDate) : b.creationDate.localeCompare(a.creationDate));
 
   function showGallery() {
+    setCollectionView(null);
+    setSelectedArtwork(null);
+    rememberCollection(null, "gallery");
     setPanel("gallery");
     setFormOpen(false);
     setConfirmProfileDelete(null);
@@ -209,6 +254,7 @@ export default function Home() {
         <span className="brand"><Image src={logo} alt="" width={40} height={60} unoptimized priority /><span>Recuerdos</span></span>
         <nav aria-label="Navegación principal">
           <button type="button" className={panel === "gallery" ? "current" : ""} disabled={busy} onClick={showGallery}>Galería</button>
+          <button type="button" className={panel === "collections" ? "current" : ""} disabled={busy} onClick={showCollections}>Colecciones</button>
           <button type="button" className={panel === "profiles" ? "current" : ""} disabled={busy} onClick={() => navigate(false)}>Perfiles</button>
         </nav>
         <button className="text-button logout" disabled={busy} onClick={logout}>Cerrar sesión</button>
@@ -218,11 +264,25 @@ export default function Home() {
         {notice && <p className="message success" role="status">{notice}</p>}
         {loading && <p role="status">Cargando tu galería…</p>}
         {loadFailed && <button className="button secondary" onClick={() => { setError(""); setLoadVersion(value => value + 1); }}>Volver a cargar la galería</button>}
-        {!loading && !loadFailed && panel === "gallery" && <section aria-labelledby="gallery-title">
+        {!loading && !loadFailed && panel === "gallery" && !collectionView && !selectedArtwork && (
           <header className="section-heading gallery-heading">
             <div><h1 id="gallery-title">Nuestra galería</h1><p className="section-intro">Un lugar para volver a sus creaciones.</p></div>
             <button type="button" className="button primary" disabled={busy} onClick={() => { if (profiles.length) setPanel("upload"); else navigate(true); }}><OutlineIcon name="plus" /> {profiles.length ? "Añadir obra" : "Crear perfil"}</button>
           </header>
+        )}
+        {!loading && !loadFailed && <div hidden={(panel !== "collections" && panel !== "gallery") || !!selectedArtwork}>
+          <ArtworkCollections artworks={artworks} profiles={profiles}
+            inGallery={panel === "gallery"} visible={(panel === "gallery" || panel === "collections") && !selectedArtwork}
+            view={collectionView} onBusyChange={setBusy}
+            onViewChange={view => {
+              setSelectedArtwork(null);
+              setCollectionView(view);
+              rememberCollection(view, panel === "collections" ? "collections" : "gallery");
+            }}
+            onOpenArtwork={artwork => setSelectedArtwork(artwork)} />
+        </div>}
+        {!loading && !loadFailed && panel === "gallery" && !collectionView && !selectedArtwork && <section aria-labelledby="gallery-title">
+
           {artworks.length > 0 && <section className="gallery-discovery" aria-label="Buscar y filtrar dibujos">
             <label className="gallery-search"><span className="sr-only">Buscar dibujos</span><svg width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" aria-hidden="true"><circle cx="10.5" cy="10.5" r="6.5" /><path d="m16 16 4 4" /></svg><input type="search" value={search} onChange={event => setSearch(event.target.value)} placeholder="Buscar dibujos" /></label>
             <div className="discovery-toolbar">
@@ -245,13 +305,26 @@ export default function Home() {
             </div>
           </section>}
           {filtered.length > 0 ? <ul className="gallery-grid">{filtered.map(artwork => <li key={artwork.id} className="artwork-card">
-            <img src={artwork.thumbnailUrl ?? artwork.photoUrl} alt={artwork.title} loading="lazy" decoding="async" />
-            <div className="card-caption"><h2>{artwork.title}</h2><p>{profileById.get(artwork.childProfileId)?.name} · {dateLabel(artwork.creationDate)}</p></div>
+            <button type="button" className="card-link" disabled={busy} onClick={() => setSelectedArtwork(artwork)}>
+              <img src={artwork.thumbnailUrl ?? artwork.photoUrl} alt="" loading="lazy" decoding="async" />
+              <div className="card-caption"><h2>{artwork.title}</h2><p>{profileById.get(artwork.childProfileId)?.name} · {dateLabel(artwork.creationDate)}</p></div>
+            </button>
           </li>)}</ul> : <div className="empty">
             <h2>{artworks.length ? "No hay obras con esos filtros" : "Tu galería empieza aquí"}</h2>
             <p>{artworks.length ? "Prueba otra búsqueda o cambia los filtros." : "Aún no hay dibujos guardados."}</p>
           </div>}
         </section>}
+
+
+        {!loading && !loadFailed && selectedArtwork && (panel === "gallery" || panel === "collections") && <section className="collection-artwork-detail" aria-labelledby="selected-artwork-title">
+          <button type="button" className="text-button" disabled={busy} onClick={() => setSelectedArtwork(null)}>{collectionView ? "Volver a la colección" : "Volver a la galería"}</button>
+          <h1 id="selected-artwork-title" ref={detailHeading} tabIndex={-1}>{selectedArtwork.title}</h1>
+          <p>{profileById.get(selectedArtwork.childProfileId)?.name} · {dateLabel(selectedArtwork.creationDate)}</p>
+          <img src={selectedArtwork.previewUrl ?? selectedArtwork.photoUrl} alt={selectedArtwork.title} />
+          {selectedArtwork.description && <p>{selectedArtwork.description}</p>}
+          <ArtworkMembership key={selectedArtwork.id} artworkId={selectedArtwork.id} disabled={busy} onBusyChange={setBusy} />
+        </section>}
+
         {!loading && !loadFailed && panel === "upload" && <ArtworkUpload profiles={profiles}
           onBusyChange={setBusy}
           onSessionExpired={() => { setEmail(null); setProfiles([]); setArtworks([]); setError("La sesión ha terminado. Vuelve a entrar."); }}
