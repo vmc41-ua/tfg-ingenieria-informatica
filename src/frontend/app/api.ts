@@ -1,4 +1,4 @@
-﻿export type Profile = { id: string; name: string; birthDate: string };
+﻿export type Profile = { id: string; name: string; birthDate: string; canManage: boolean };
 
 export class ApiError extends Error {
   constructor(public readonly status: number, message: string) {
@@ -48,6 +48,7 @@ export type Artwork = {
   photoUrl: string;
   thumbnailUrl?: string;
   previewUrl?: string;
+  adjustment?: PhotoAdjustment;
   labels?: string[];
   isFavorite?: boolean;
 };
@@ -58,3 +59,5 @@ export function dateLabel(date: string) {
 }
 
 export const originalStatuses = { 1: "Guardado", 2: "Regalado", 3: "Retirado" };
+
+export type PhotoAdjustment = { x: number; y: number; width: number; height: number; quarterTurns: number };

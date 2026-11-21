@@ -6,6 +6,7 @@ import DateField from "./date-field";
 import ArtworkUpload from "./artwork-upload";
 import ArtworkCollections from "./artwork-collections";
 import ArtworkMembership from "./artwork-membership";
+import ArtworkAnnotations from "./artwork-annotations";
 import OutlineIcon from "./outline-icon";
 import { Field, ValidatedForm } from "./form-validation";
 import { api, ApiError, dateLabel, type Artwork, type Profile } from "./api";
@@ -316,11 +317,18 @@ export default function Home() {
         </section>}
 
 
-        {!loading && !loadFailed && selectedArtwork && (panel === "gallery" || panel === "collections") && <section className="collection-artwork-detail" aria-labelledby="selected-artwork-title">
+        {!loading && !loadFailed && selectedArtwork && (panel === "gallery" || panel === "collections") && <section className="collection-artwork-detail artwork-detail" aria-labelledby="selected-artwork-title">
           <button type="button" className="text-button" disabled={busy} onClick={() => setSelectedArtwork(null)}>{collectionView ? "Volver a la colección" : "Volver a la galería"}</button>
           <h1 id="selected-artwork-title" ref={detailHeading} tabIndex={-1}>{selectedArtwork.title}</h1>
           <p>{profileById.get(selectedArtwork.childProfileId)?.name} · {dateLabel(selectedArtwork.creationDate)}</p>
-          <img src={selectedArtwork.previewUrl ?? selectedArtwork.photoUrl} alt={selectedArtwork.title} />
+          <ArtworkAnnotations key={selectedArtwork.id} artwork={selectedArtwork}
+            editable={profileById.get(selectedArtwork.childProfileId)?.canManage ?? false}
+            onBusyChange={setBusy}
+            onLabelsChange={labels => {
+              const updated = { ...selectedArtwork, labels };
+              setArtworks(items => items.map(item => item.id === updated.id ? updated : item));
+              setSelectedArtwork(updated);
+            }} />
           {selectedArtwork.description && <p>{selectedArtwork.description}</p>}
           <ArtworkMembership key={selectedArtwork.id} artworkId={selectedArtwork.id} disabled={busy} onBusyChange={setBusy} />
         </section>}

@@ -216,3 +216,39 @@ input, select, textarea { width: 100%; min-width: 0; border: 1px solid var(--lin
   .collection-gallery .collection-featured { grid-column: auto; }
   .collection-gallery .card-link img { height: auto; }
 }
+
+.annotations { display: grid; gap: .75rem; min-width: 0; overflow-wrap: anywhere; }
+.annotation-image { position: relative; justify-self: center; width: fit-content; max-width: 100%; overflow: hidden; border-radius: .5rem; background: #eeeade; }
+.artwork-detail .annotation-image img { display: block; width: auto; height: auto; max-height: 65svh; }
+.annotation-image.expanded { width: 100%; }
+.artwork-detail .annotation-image.expanded img { width: 100%; max-height: none; }
+.annotation-target { position: absolute; inset: 0; width: 100%; border: 0; padding: 0; background: transparent; cursor: crosshair; z-index: 1; border-radius: .6rem; }
+.annotation-target:focus-visible { outline-offset: -4px; }
+.annotation-controls { display: flex; flex-wrap: wrap; align-items: center; gap: .6rem; }
+.annotation-marker { position: absolute; z-index: 3; width: 32px; height: 32px; transform: translate(-50%,-50%); border: 0; padding: 0; background: transparent; border-radius: 50%; display: grid; place-items: center; }
+.annotation-dot, .annotation-draft-marker { width: 16px; height: 16px; border: 3px solid #fff; background: #65458a; border-radius: 50%; box-shadow: 0 0 0 1px #65458a, 0 2px 6px #30243d55; }
+.annotation-marker.selected .annotation-dot { outline: 3px solid #cdb9e1; outline-offset: 3px; }
+.annotation-marker:hover, .annotation-marker:focus-visible, .annotation-marker.selected { z-index: 4; }
+.annotation-tooltip { position: absolute; bottom: calc(100% + 5px); left: 0; width: max-content; max-width: min(13rem,60vw); border-radius: .5rem; padding: .35rem .55rem; background: #463153; color: #fff; font-size: .88rem; line-height: 1.4; text-align: left; overflow-wrap: anywhere; pointer-events: none; visibility: hidden; }
+.annotation-tooltip.align-right { left: auto; right: 0; }
+.annotation-tooltip.below { bottom: auto; top: calc(100% + 5px); }
+.annotation-marker:hover .annotation-tooltip, .annotation-marker:focus .annotation-tooltip { visibility: visible; }
+.annotation-draft-marker { position: absolute; z-index: 4; transform: translate(-50%,-50%); pointer-events: none; }
+.annotation-cursor { position: absolute; z-index: 2; width: 22px; height: 22px; border: 2px dashed #65458a; border-radius: 50%; transform: translate(-50%,-50%); pointer-events: none; background: #ffffff66; }
+.annotation-card { z-index: 6; display: grid; gap: .65rem; background: #fff; padding: .9rem; border: 1px solid #d8cce5; border-radius: .85rem; box-shadow: 0 .35rem 1.3rem #4c2b5b20; min-width: 0; }
+.annotation-card.beside-point { position: absolute; width: 232px; }
+.annotation-card.below-photo { width: 100%; max-width: 26rem; justify-self: center; }
+.annotation-card form { display: grid; gap: .65rem; }
+.annotation-card .actions { gap: .5rem; }
+.annotation-card .button { min-height: 2.4rem; padding: .5rem .65rem; font-size: .88rem; }
+.annotation-card .text-button { font-size: .88rem; }
+.annotation-name { overflow-wrap: anywhere; font-weight: 600; }
+.annotation-list { display: flex; padding: 0; margin: 0; list-style: none; flex-wrap: wrap; gap: .4rem; }
+.annotation-list li { padding: 0; border-radius: .7rem; max-width: 100%; min-width: 0; }
+.annotation-list .text-button { max-width: 100%; white-space: normal; overflow-wrap: anywhere; text-align: left; }
+.annotation-list .text-button[aria-pressed="true"] { background: #eee5f6; border-color: #65458a; }
+.annotation-image { overflow: visible; }
+.annotation-image > img { border-radius: .6rem; }
+.annotation-help { color: #59665b; font-size: .86rem; }
+.annotation-target { z-index: 2; border-radius: .6rem; }
+.annotation-stage { display: grid; justify-items: center; align-items: center; padding: clamp(.6rem,2.5vw,2rem); background: white; border: 1px solid #e8e1ee; border-radius: 1.2rem; }
