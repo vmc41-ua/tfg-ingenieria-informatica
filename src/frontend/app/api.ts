@@ -51,6 +51,7 @@ export type Artwork = {
   adjustment?: PhotoAdjustment;
   labels?: string[];
   isFavorite?: boolean;
+  hasVoiceNote?: boolean;
 };
 
 export function dateLabel(date: string) {

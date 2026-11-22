@@ -252,3 +252,17 @@ input, select, textarea { width: 100%; min-width: 0; border: 1px solid var(--lin
 .annotation-help { color: #59665b; font-size: .86rem; }
 .annotation-target { z-index: 2; border-radius: .6rem; }
 .annotation-stage { display: grid; justify-items: center; align-items: center; padding: clamp(.6rem,2.5vw,2rem); background: white; border: 1px solid #e8e1ee; border-radius: 1.2rem; }
+
+.voice-note { display: grid; gap: .75rem; margin: 1.2rem 0; padding: 1rem; border: 1px solid var(--line); border-radius: .75rem; }
+.voice-note h3 { margin: 0; font-size: 1rem; }
+.voice-note audio { display: block; width: 100%; max-width: 100%; }
+.voice-note .message { margin: 0; }
+.audio-upload:has(input:disabled) { cursor: wait; opacity: .65; }
+.audio-upload:hover:not(:has(input:disabled)) > span { border-color: var(--accent); }
+.voice-note > div:not([hidden]) { display: grid; gap: .75rem; width: 100%; padding: 1rem; border: 1px solid #e0d3eb; border-radius: .9rem; background: white; }
+
+.audio-upload { position: relative; display: inline-flex; justify-self: start; cursor: pointer; }
+.audio-upload:focus-within > span { outline: 2px solid #7553a3; outline-offset: 3px; }
+.audio-upload input { position: absolute; width: 1px; height: 1px; min-height: 0; padding: 0; border: 0; overflow: hidden; clip-path: inset(50%); }
+.voice-note, .voice-draft { min-width: 0; }
+.voice-draft p { overflow-wrap: anywhere; }

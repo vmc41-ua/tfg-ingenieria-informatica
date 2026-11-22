@@ -7,6 +7,7 @@ import ArtworkUpload from "./artwork-upload";
 import ArtworkCollections from "./artwork-collections";
 import ArtworkMembership from "./artwork-membership";
 import ArtworkAnnotations from "./artwork-annotations";
+import VoiceNote from "./voice-note";
 import OutlineIcon from "./outline-icon";
 import { Field, ValidatedForm } from "./form-validation";
 import { api, ApiError, dateLabel, type Artwork, type Profile } from "./api";
@@ -330,6 +331,14 @@ export default function Home() {
               setSelectedArtwork(updated);
             }} />
           {selectedArtwork.description && <p>{selectedArtwork.description}</p>}
+          <VoiceNote key={"voice-note-" + selectedArtwork.id} artwork={selectedArtwork}
+            editable={profileById.get(selectedArtwork.childProfileId)?.canManage ?? false}
+            disabled={busy} onBusyChange={setBusy}
+            onChange={hasVoiceNote => {
+              const id = selectedArtwork.id;
+              setArtworks(items => items.map(item => item.id === id ? { ...item, hasVoiceNote } : item));
+              setSelectedArtwork(current => current?.id === id ? { ...current, hasVoiceNote } : current);
+            }} />
           <ArtworkMembership key={selectedArtwork.id} artworkId={selectedArtwork.id} disabled={busy} onBusyChange={setBusy} />
         </section>}
 
