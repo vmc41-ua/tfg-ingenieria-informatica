@@ -8,6 +8,7 @@ import ArtworkCollections from "./artwork-collections";
 import ArtworkMembership from "./artwork-membership";
 import ArtworkAnnotations from "./artwork-annotations";
 import VoiceNote from "./voice-note";
+import CreativeProcess from "./creative-process";
 import OutlineIcon from "./outline-icon";
 import { Field, ValidatedForm } from "./form-validation";
 import { api, ApiError, dateLabel, type Artwork, type Profile } from "./api";
@@ -339,6 +340,10 @@ export default function Home() {
               setArtworks(items => items.map(item => item.id === id ? { ...item, hasVoiceNote } : item));
               setSelectedArtwork(current => current?.id === id ? { ...current, hasVoiceNote } : current);
             }} />
+          <CreativeProcess key={"creative-process-" + selectedArtwork.id}
+            artwork={selectedArtwork} artworks={artworks}
+            editable={profileById.get(selectedArtwork.childProfileId)?.canManage ?? false}
+            disabled={busy} onBusyChange={setBusy} onOpen={setSelectedArtwork} />
           <ArtworkMembership key={selectedArtwork.id} artworkId={selectedArtwork.id} disabled={busy} onBusyChange={setBusy} />
         </section>}
 
