@@ -277,3 +277,14 @@ input, select, textarea { width: 100%; min-width: 0; border: 1px solid var(--lin
 .process-open > span { display: grid; gap: .2rem; min-width: 0; overflow-wrap: anywhere; }
 .process-open small { font-size: .75rem; font-weight: normal; }
 .creative-process .muted { color: var(--muted); }
+
+.profile-sharing { display: grid; gap: .75rem; border: 1px solid var(--line); padding: 1rem; border-radius: .75rem; margin-bottom: 1.4rem; overflow-wrap: anywhere; }
+.profile-sharing h2, .profile-sharing h3 { margin: 0; }
+.profile-sharing .profile-list { margin: 0; }
+.invitation-banner { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: .8rem; background: #eceeeb; padding: 1rem; margin-bottom: 1rem; border-radius: .75rem; }
+.invitation-link { display: grid; grid-template-columns: minmax(0,1fr) auto; align-items: end; gap: .75rem; }
+.invitation-link label { min-width: 0; }
+
+.invitation-link label { display: grid; gap: .4rem; }
+.invitation-banner { background: #f0e9f8; }
+@media (max-width:680px) { .invitation-link { grid-template-columns: minmax(0,1fr); align-items: start; } }

@@ -9,6 +9,7 @@ import ArtworkMembership from "./artwork-membership";
 import ArtworkAnnotations from "./artwork-annotations";
 import VoiceNote from "./voice-note";
 import CreativeProcess from "./creative-process";
+import ProfileSharing from "./profile-sharing";
 import OutlineIcon from "./outline-icon";
 import { Field, ValidatedForm } from "./form-validation";
 import { api, ApiError, dateLabel, type Artwork, type Profile } from "./api";
@@ -19,6 +20,8 @@ export default function Home() {
   const [registering, setRegistering] = useState(false);
   const [accessErrors, setAccessErrors] = useState<Record<string, string>>({});
   const [profiles, setProfiles] = useState<Profile[]>([]);
+  const [sharing, setSharing] = useState<Profile | null>(null);
+  const [invitation, setInvitation] = useState("");
   const [artworks, setArtworks] = useState<Artwork[]>([]);
   const [panel, setPanel] = useState<"gallery" | "profiles" | "upload" | "collections">("gallery");
   const [collectionView, setCollectionView] = useState<string | null>(null);
@@ -72,6 +75,30 @@ export default function Home() {
     setError("");
     setNotice("");
     rememberCollection(null, "collections");
+  }
+
+
+  useEffect(() => {
+    function readInvitation() {
+      const code = new URLSearchParams(window.location.hash.slice(1)).get("invitacion");
+      setInvitation(code && /^[0-9a-f]{64}$/i.test(code) ? code : "");
+    }
+    readInvitation();
+    window.addEventListener("hashchange", readInvitation);
+    return () => window.removeEventListener("hashchange", readInvitation);
+  }, []);
+
+  useEffect(() => { setSharing(null); }, [panel]);
+
+  function acceptInvitation() {
+    void perform(async () => {
+      await api("/child-profiles/invitations/accept", "POST", { code: invitation });
+      setInvitation("");
+      window.history.replaceState(null, "", window.location.pathname + window.location.search);
+      showGallery();
+      setLoadVersion(value => value + 1);
+      setNotice("Ya tienes acceso al perfil compartido.");
+    }, "No se pudo aceptar la invitación. Puede que ya se haya usado o haya caducado.");
   }
 
   useEffect(() => {
@@ -152,6 +179,7 @@ export default function Home() {
   }
 
   function navigate(showForm: boolean, profile: Profile | null = null) {
+    setSharing(null);
     setCollectionView(null);
     setSelectedArtwork(null);
     rememberCollection(null, "gallery");
@@ -233,6 +261,7 @@ export default function Home() {
       </section>
       <section className="welcome-form">
         <h2>{registering ? "Crea tu cuenta" : "Entra en Recuerdos"}</h2>
+        {invitation && <p className="hint">Entra o crea tu cuenta para aceptar la invitación.</p>}
           <form noValidate onSubmit={signIn} className="form-grid" onInput={event => {
             const input = event.target as HTMLInputElement;
             if (accessErrors[input.name]) setAccessErrors(current => ({ ...current, [input.name]: accessFieldError(input, registering) }));
@@ -265,6 +294,10 @@ export default function Home() {
       <main className="workspace">
         {error && <p className="message error" role="alert">{error}</p>}
         {notice && <p className="message success" role="status">{notice}</p>}
+        {invitation && !loading && !loadFailed && <section className="invitation-banner" aria-label="Invitación recibida">
+          <p>Tienes una invitación a un perfil infantil.</p>
+          <button type="button" className="button primary" disabled={busy} onClick={acceptInvitation}>Aceptar invitación</button>
+        </section>}
         {loading && <p role="status">Cargando tu galería…</p>}
         {loadFailed && <button className="button secondary" onClick={() => { setError(""); setLoadVersion(value => value + 1); }}>Volver a cargar la galería</button>}
         {!loading && !loadFailed && panel === "gallery" && !collectionView && !selectedArtwork && (
@@ -359,17 +392,19 @@ export default function Home() {
           </header>
           {profiles.length === 0 && <p className="hint">Aún no hay perfiles infantiles.</p>}
           <ul className="profile-list">{profiles.map(profile => <li key={profile.id}>
-            <span>{profile.name}</span>
-            <div className="actions">
+            <span>{profile.name}{!profile.canManage && <small className="hint"> · Compartido contigo</small>}</span>
+            {profile.canManage && <div className="actions">
               <button className="text-button" disabled={busy} onClick={() => navigate(true, profile)}>Editar</button>
-              <button className="text-button" disabled={busy} onClick={() => setConfirmProfileDelete(profile)}>Eliminar</button>
-            </div>
+              <button className="text-button" disabled={busy} onClick={() => { setSharing(profile); setConfirmProfileDelete(null); }}>Compartir</button>
+              <button className="text-button" disabled={busy} onClick={() => { setSharing(null); setConfirmProfileDelete(profile); }}>Eliminar</button>
+            </div>}
           </li>)}</ul>
           {confirmProfileDelete && <section className="collection-confirm" aria-label="Eliminar perfil infantil">
             <h2>Eliminar el perfil de {confirmProfileDelete.name}</h2>
             <p>¿Quieres eliminar este perfil? Si tiene obras guardadas, tendrás que eliminarlas primero.</p>
             <div className="actions"><button className="text-button" disabled={busy} onClick={() => deleteProfile(confirmProfileDelete)}>Sí, eliminar perfil</button><button className="text-button" disabled={busy} onClick={() => setConfirmProfileDelete(null)}>Cancelar</button></div>
           </section>}
+          {sharing && <ProfileSharing key={sharing.id} profile={sharing} />}
         </section>}
         {!loading && !loadFailed && panel === "profiles" && formOpen && <section aria-labelledby="profile-form-title">
           <header className="section-heading profiles-heading"><h1 id="profile-form-title" ref={profileFormHeading} tabIndex={-1}>{editing ? `Editar perfil de ${editing.name}` : "Añadir perfil"}</h1></header>
