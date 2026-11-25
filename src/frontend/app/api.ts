@@ -61,4 +61,4 @@ export function dateLabel(date: string) {
 
 export const originalStatuses = { 1: "Guardado", 2: "Regalado", 3: "Retirado" };
 
-export type PhotoAdjustment = { x: number; y: number; width: number; height: number; quarterTurns: number };
+export type PhotoAdjustment = { x: number; y: number; width: number; height: number; quarterTurns: number; brightness?: number; contrast?: number; warmth?: number; filter?: number };

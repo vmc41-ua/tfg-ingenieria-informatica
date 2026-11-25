@@ -113,6 +113,12 @@ namespace ArteInfantil.Infrastructure.Migrations
                     b.Property<Guid>("ArtworkId")
                         .HasColumnType("uniqueidentifier");
 
+                    b.Property<int>("Brightness")
+                        .HasColumnType("int");
+
+                    b.Property<int>("Contrast")
+                        .HasColumnType("int");
+
                     b.Property<decimal>("CropHeight")
                         .ValueGeneratedOnAdd()
                         .HasPrecision(7, 6)
@@ -133,6 +139,9 @@ namespace ArteInfantil.Infrastructure.Migrations
                         .HasPrecision(7, 6)
                         .HasColumnType("decimal(7,6)");
 
+                    b.Property<int>("Filter")
+                        .HasColumnType("int");
+
                     b.Property<string>("MediaType")
                         .IsRequired()
                         .HasMaxLength(32)
@@ -151,6 +160,9 @@ namespace ArteInfantil.Infrastructure.Migrations
                         .IsRequired()
                         .HasMaxLength(256)
                         .HasColumnType("nvarchar(256)");
+
+                    b.Property<int>("Warmth")
+                        .HasColumnType("int");
 
                     b.HasKey("Id");
 

@@ -40,6 +40,24 @@ public sealed class ArtworkPhoto
     public decimal CropHeight { get; private set; } = 1;
     public int QuarterTurns { get; private set; }
 
+    public int Brightness { get; private set; }
+    public int Contrast { get; private set; }
+    public int Warmth { get; private set; }
+    public int Filter { get; private set; }
+
+    public void SetColor(int brightness, int contrast, int warmth, int filter)
+    {
+        if (brightness is < -50 or > 50 || contrast is < -50 or > 50 || warmth is < -50 or > 50 || filter is < 0 or > 3)
+        {
+            throw new ArgumentException("Los ajustes de luz y color no son válidos.");
+        }
+
+        Brightness = brightness;
+        Contrast = contrast;
+        Warmth = warmth;
+        Filter = filter;
+    }
+
     public void Adjust(decimal x, decimal y, decimal width, decimal height, int quarterTurns)
     {
         if (x < 0 || y < 0 || width <= 0 || height <= 0 || x + width > 1 || y + height > 1 || quarterTurns is < 0 or > 3)

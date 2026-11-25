@@ -35,7 +35,7 @@ export default function ArtworkAnnotations({ artwork, editable, onLabelsChange, 
   const panel = useRef<HTMLDivElement>(null);
   const markers = useRef(new Map<string, HTMLButtonElement>());
   const focusAfterMutation = useRef<string | null>(null);
-  const adjusted = !!artwork.adjustment && (artwork.adjustment.x !== 0 || artwork.adjustment.y !== 0 || artwork.adjustment.width !== 1 || artwork.adjustment.height !== 1 || artwork.adjustment.quarterTurns !== 0);
+  const adjusted = !!artwork.adjustment && (artwork.adjustment.x !== 0 || artwork.adjustment.y !== 0 || artwork.adjustment.width !== 1 || artwork.adjustment.height !== 1 || artwork.adjustment.quarterTurns !== 0 || (artwork.adjustment.brightness ?? 0) !== 0 || (artwork.adjustment.contrast ?? 0) !== 0 || (artwork.adjustment.warmth ?? 0) !== 0 || (artwork.adjustment.filter ?? 0) !== 0);
   const view = adjusted && !showOriginal ? artwork.adjustment! : { x: 0, y: 0, width: 1, height: 1, quarterTurns: 0 };
   const source = adjusted && !showOriginal ? artwork.previewUrl ?? artwork.photoUrl : artwork.photoUrl;
   const imageReady = loadedSource === source;

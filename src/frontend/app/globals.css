@@ -288,3 +288,43 @@ input, select, textarea { width: 100%; min-width: 0; border: 1px solid var(--lin
 .invitation-link label { display: grid; gap: .4rem; }
 .invitation-banner { background: #f0e9f8; }
 @media (max-width:680px) { .invitation-link { grid-template-columns: minmax(0,1fr); align-items: start; } }
+
+.photo-comparison { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 1.3rem; align-items: start; }
+.photo-comparison h2 { margin-bottom: .7rem; }
+.photo-source { position: relative; overflow: hidden; }
+.photo-source img { width: 100%; height: auto; }
+.crop-box { position: absolute; border: 2px solid #795999; box-shadow: 0 0 0 100vmax #46315555; pointer-events: none; }
+.crop-target { position: absolute; inset: 0; width: 100%; height: 100%; background: transparent; border: 0; touch-action: none; cursor: crosshair; }
+.photo-comparison canvas { width: 100%; height: auto; max-height: 32rem; object-fit: contain; background: var(--white); }
+.photo-tools { display: grid; gap: .75rem; min-width: 0; align-self: start; }
+.photo-stage { border: 1px solid #e6deec; background: #f5f0f8; border-radius: .9rem; padding: .6rem; overflow: hidden; min-height: 7rem; }
+.photo-stage canvas { display: block; width: 100%; height: auto; max-height: 32rem; object-fit: contain; }
+.photo-stage canvas[hidden] { display: none; }
+.photo-stage .photo-source { width: fit-content; max-width: 100%; margin: auto; }
+.photo-stage .photo-source img { display: block; width: auto; height: auto; max-height: 32rem; max-width: 100%; }
+.photo-toolbar { display: flex; gap: .4rem; flex-wrap: wrap; align-items: center; }
+.photo-tools .photo-source { overflow: visible; }
+.photo-tools .crop-box { z-index: 1; }
+.photo-tools .crop-target { z-index: 2; }
+.crop-move { position: absolute; z-index: 3; border: 0; padding: 0; background: transparent; touch-action: none; cursor: move; }
+.crop-handle { position: absolute; z-index: 4; width: 2rem; height: 2rem; transform: translate(-50%,-50%); background: transparent; border: 0; padding: 0; touch-action: none; }
+.crop-handle::after { content: ""; position: absolute; inset: .55rem; background: white; border: 2px solid #7352a3; border-radius: .18rem; box-shadow: 0 1px 3px #25372d33; }
+.crop-handle-nw, .crop-handle-se { cursor: nwse-resize; }
+.crop-handle-ne, .crop-handle-sw { cursor: nesw-resize; }
+.photo-tools [hidden] { display: none !important; }
+.photo-comparison { display: flex; justify-content: center; gap: 1.4rem; }
+.photo-adjustment-panel { display: grid; gap: 1.1rem; padding: 1.2rem; background: #f0eeeb; border-radius: .8rem; }
+.photo-adjustment-panel label > span { display: flex; justify-content: space-between; gap: 1rem; }
+.photo-adjustment-panel output { font-weight: 400; color: var(--muted); font-variant-numeric: tabular-nums; }
+.photo-adjustment-panel input[type="range"] { accent-color: var(--accent); padding: 0; min-height: 2rem; }
+.photo-filter-options { display: grid; grid-template-columns: repeat(4,minmax(0,1fr)); gap: .65rem; }
+.photo-filter { display: grid; gap: .5rem; align-content: end; padding: .6rem; border: 1px solid var(--line); border-radius: .65rem; color: var(--ink); background: var(--white); }
+.photo-filter[aria-pressed="true"] { border-color: var(--accent); box-shadow: inset 0 0 0 1px var(--accent); }
+.photo-filter canvas { width: 100%; height: 5rem; object-fit: contain; }
+.editor-help { font-family: var(--body); font-size: 1rem; color: var(--muted); line-height: 1.5; }
+.photo-toolbar .tool-button { display: inline-flex; align-items: center; justify-content: center; width: 2.9rem; height: 2.9rem; padding: 0; color: #65458a; background: #faf7fd; border: 1px solid #d8cce5; border-radius: .75rem; }
+.photo-toolbar .tool-button:hover:not(:disabled) { background: #eee5f6; border-color: #9c7bb9; }
+.photo-toolbar .tool-button.active { color: #65458a; background: #eee5f6; border-color: #65458a; box-shadow: inset 0 0 0 1px #65458a; }
+.photo-toolbar .tool-button:focus-visible { outline: 2px solid #65458a; outline-offset: 3px; }
+.photo-toolbar .outline-icon { width: 22px; height: 22px; }
+@media (max-width:480px) { .photo-filter-options { grid-template-columns: repeat(2,minmax(0,1fr)); } }

@@ -50,12 +50,31 @@ namespace ArteInfantil.Api
                 canvas.Clear(SKColors.Transparent);
                 canvas.Translate(result.Width / 2f, result.Height / 2f);
                 canvas.RotateDegrees(photo.QuarterTurns * 90);
-                canvas.DrawBitmap(normalized, new SKRect(left, top, right, bottom), new SKRect(-width / 2f, -height / 2f, width / 2f, height / 2f), new SKSamplingOptions(SKFilterMode.Linear, SKMipmapMode.None), null);
+                using SKColorFilter color = SKColorFilter.CreateColorMatrix(ColorMatrix(photo));
+                using SKPaint paint = new() { ColorFilter = color };
+                canvas.DrawBitmap(normalized, new SKRect(left, top, right, bottom), new SKRect(-width / 2f, -height / 2f, width / 2f, height / 2f), new SKSamplingOptions(SKFilterMode.Linear, SKMipmapMode.None), paint);
             }
 
             using SKImage image = SKImage.FromBitmap(result);
             using SKData data = image.Encode(photo.MediaType == "image/png" ? SKEncodedImageFormat.Png : SKEncodedImageFormat.Jpeg, 90);
             return data?.ToArray();
+        }
+
+        private static float[] ColorMatrix(ArtworkPhoto photo)
+        {
+            float saturation = photo.Filter == 3 ? .85f : 1f;
+            float contrast = 1f + photo.Contrast / 100f + (photo.Filter == 1 ? .08f : photo.Filter == 3 ? -.04f : 0f);
+            float light = photo.Brightness * 1.5f + (photo.Filter == 1 ? 5f : photo.Filter == 2 ? 3f : 0f);
+            float warmth = photo.Warmth * .5f + (photo.Filter == 2 ? 6f : 0f);
+            float offset = 128f * (1f - contrast) + light;
+            float r = .2126f * (1f - saturation) * contrast;
+            float g = .7152f * (1f - saturation) * contrast;
+            float b = .0722f * (1f - saturation) * contrast;
+            float diagonal = saturation * contrast;
+            return [r + diagonal, g, b, 0, (offset + warmth) / 255f,
+                    r, g + diagonal, b, 0, offset / 255f,
+                    r, g, b + diagonal, 0, (offset - warmth) / 255f,
+                    0, 0, 0, 1, 0];
         }
 
         private static SKBitmap NormalizeOrientation(SKBitmap source, SKEncodedOrigin origin, int maximumDimension)

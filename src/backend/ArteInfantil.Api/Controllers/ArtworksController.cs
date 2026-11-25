@@ -102,6 +102,7 @@ public sealed class ArtworksController(
         var storageKey = await storage.SaveAsync(upload, mediaType, cancellationToken);
         var photo = new ArtworkPhoto(artwork.Id, storageKey, mediaType, width, height);
         photo.Adjust(request.CropX, request.CropY, request.CropWidth, request.CropHeight, request.QuarterTurns);
+        photo.SetColor(request.Brightness, request.Contrast, request.Warmth, request.Filter);
         bool saved;
 
         try
@@ -160,6 +161,7 @@ public sealed class ArtworksController(
             {
                 entry.Photo.Adjust(Math.Round(adjustment.X!.Value, 6), Math.Round(adjustment.Y!.Value, 6),
                     Math.Round(adjustment.Width!.Value, 6), Math.Round(adjustment.Height!.Value, 6), adjustment.QuarterTurns!.Value);
+                entry.Photo.SetColor(adjustment.Brightness, adjustment.Contrast, adjustment.Warmth, adjustment.Filter);
             }
             catch (ArgumentException exception)
             {
@@ -303,6 +305,7 @@ public sealed class ArtworksController(
         {
             entry.Photo.Adjust(Math.Round(request.X!.Value, 6), Math.Round(request.Y!.Value, 6),
                 Math.Round(request.Width!.Value, 6), Math.Round(request.Height!.Value, 6), request.QuarterTurns!.Value);
+            entry.Photo.SetColor(request.Brightness, request.Contrast, request.Warmth, request.Filter);
         }
         catch (ArgumentException exception)
         {
@@ -315,9 +318,9 @@ public sealed class ArtworksController(
     }
 
     public sealed record PhotoAdjustmentInput(
-        [Required] decimal? X, [Required] decimal? Y, [Required] decimal? Width, [Required] decimal? Height, [Required] int? QuarterTurns);
+        [Required] decimal? X, [Required] decimal? Y, [Required] decimal? Width, [Required] decimal? Height, [Required] int? QuarterTurns, [Range(-50, 50)] int Brightness = 0, [Range(-50, 50)] int Contrast = 0, [Range(-50, 50)] int Warmth = 0, [Range(0, 3)] int Filter = 0);
 
-    public sealed record PhotoAdjustmentDetails(decimal X, decimal Y, decimal Width, decimal Height, int QuarterTurns);
+    public sealed record PhotoAdjustmentDetails(decimal X, decimal Y, decimal Width, decimal Height, int QuarterTurns, int Brightness, int Contrast, int Warmth, int Filter);
 
     [HttpGet("{id:guid}/preview")]
     public async Task<IActionResult> PreviewAsync(Guid id, CancellationToken cancellationToken)
@@ -329,7 +332,7 @@ public sealed class ArtworksController(
         }
 
         ArtworkPhoto photo = entry.Photo;
-        if (photo.CropX == 0 && photo.CropY == 0 && photo.CropWidth == 1 && photo.CropHeight == 1 && photo.QuarterTurns == 0)
+        if (photo.CropX == 0 && photo.CropY == 0 && photo.CropWidth == 1 && photo.CropHeight == 1 && photo.QuarterTurns == 0 && photo.Brightness == 0 && photo.Contrast == 0 && photo.Warmth == 0 && photo.Filter == 0)
         {
             return await Photo(id, cancellationToken);
         }
@@ -409,6 +412,10 @@ public sealed class ArtworksController(
         [ModelBinder(BinderType = typeof(InvariantDecimalModelBinder))]
         public decimal CropHeight { get; set; } = 1;
         public int QuarterTurns { get; set; }
+        [Range(-50, 50)] public int Brightness { get; set; }
+        [Range(-50, 50)] public int Contrast { get; set; }
+        [Range(-50, 50)] public int Warmth { get; set; }
+        [Range(0, 3)] public int Filter { get; set; }
 
         public Guid ChildProfileId { get; set; }
 
@@ -442,8 +449,8 @@ public sealed class ArtworksController(
             entry.Artwork.Id, entry.Artwork.ChildProfileId, entry.Artwork.Title,
             entry.Artwork.Description, entry.Artwork.CreationDate, entry.Artwork.OriginalStatus,
             $"/api/artworks/{entry.Artwork.Id}/photo", entry.Labels, entry.IsFavorite, entry.Artwork.OriginalLocation,
-            FormattableString.Invariant($"/api/artworks/{entry.Artwork.Id}/preview?v={entry.Photo.CropX}-{entry.Photo.CropY}-{entry.Photo.CropWidth}-{entry.Photo.CropHeight}-{entry.Photo.QuarterTurns}"),
-            new PhotoAdjustmentDetails(entry.Photo.CropX, entry.Photo.CropY, entry.Photo.CropWidth, entry.Photo.CropHeight, entry.Photo.QuarterTurns),
-            FormattableString.Invariant($"/api/artworks/{entry.Artwork.Id}/thumbnail?v={entry.Photo.CropX}-{entry.Photo.CropY}-{entry.Photo.CropWidth}-{entry.Photo.CropHeight}-{entry.Photo.QuarterTurns}"), entry.Artwork.CreationPlace, entry.HasVoiceNote);
+            FormattableString.Invariant($"/api/artworks/{entry.Artwork.Id}/preview?v={entry.Photo.CropX}-{entry.Photo.CropY}-{entry.Photo.CropWidth}-{entry.Photo.CropHeight}-{entry.Photo.QuarterTurns}-{entry.Photo.Brightness}-{entry.Photo.Contrast}-{entry.Photo.Warmth}-{entry.Photo.Filter}"),
+            new PhotoAdjustmentDetails(entry.Photo.CropX, entry.Photo.CropY, entry.Photo.CropWidth, entry.Photo.CropHeight, entry.Photo.QuarterTurns, entry.Photo.Brightness, entry.Photo.Contrast, entry.Photo.Warmth, entry.Photo.Filter),
+            FormattableString.Invariant($"/api/artworks/{entry.Artwork.Id}/thumbnail?v={entry.Photo.CropX}-{entry.Photo.CropY}-{entry.Photo.CropWidth}-{entry.Photo.CropHeight}-{entry.Photo.QuarterTurns}-{entry.Photo.Brightness}-{entry.Photo.Contrast}-{entry.Photo.Warmth}-{entry.Photo.Filter}"), entry.Artwork.CreationPlace, entry.HasVoiceNote);
     }
 }
