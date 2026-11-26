@@ -7,7 +7,7 @@ export class ApiError extends Error {
 }
 
 export async function api<T = void>(path: string, method = "GET", data?: FormData | object): Promise<T> {
-  const request: RequestInit = { method, cache: "no-store" };
+  const request: RequestInit = { method, cache: "no-store", signal: AbortSignal.timeout(method === "GET" ? 30_000 : 120_000) };
   if (data instanceof FormData) {
     request.body = data;
   } else if (data) {
@@ -19,7 +19,7 @@ export async function api<T = void>(path: string, method = "GET", data?: FormDat
   if (!response.ok) {
     const problem = await response.json().catch(() => undefined);
     const errors = problem?.errors ? Object.values(problem.errors).flat().join(" ") : "";
-    const message = errors || "No se pudo completar la operación.";
+    const message = errors || (response.status === 409 && typeof problem?.title === "string" ? problem.title : "") || (response.status === 413 ? "La fotografía supera los 10 MiB." : "No se pudo completar la operación.");
     throw new ApiError(response.status, message);
   }
 

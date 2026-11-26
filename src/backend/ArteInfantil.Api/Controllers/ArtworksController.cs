@@ -1,10 +1,10 @@
-﻿using System.ComponentModel.DataAnnotations;
-using System.Security.Claims;
-using ArteInfantil.Application;
+﻿using ArteInfantil.Application;
 using ArteInfantil.Domain;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using SkiaSharp;
+using System.ComponentModel.DataAnnotations;
+using System.Security.Claims;
 
 namespace ArteInfantil.Api.Controllers;
 
@@ -20,108 +20,17 @@ public sealed class ArtworksController(
     private Guid OwnerId => Guid.Parse(User.FindFirstValue(ClaimTypes.NameIdentifier)!);
 
     [HttpGet]
-    public async Task<ActionResult<IReadOnlyList<ArtworkDetails>>> List(CancellationToken cancellationToken)
+    public async Task<ActionResult<IReadOnlyList<ArtworkDetails>>> ListAsync(CancellationToken cancellationToken)
     {
-        var entries = await artworks.ListAsync(OwnerId, cancellationToken);
+        IReadOnlyList<ArtworkEntry> entries = await artworks.ListAsync(OwnerId, cancellationToken);
         return entries.Select(ArtworkDetails.From).ToArray();
     }
 
     [HttpGet("{id:guid}")]
-    public async Task<ActionResult<ArtworkDetails>> Get(Guid id, CancellationToken cancellationToken)
+    public async Task<ActionResult<ArtworkDetails>> GetAsync(Guid id, CancellationToken cancellationToken)
     {
-        var entry = await artworks.FindAsync(OwnerId, id, cancellationToken);
+        ArtworkEntry? entry = await artworks.FindAsync(OwnerId, id, cancellationToken);
         return entry is null ? NotFound() : ArtworkDetails.From(entry);
-    }
-
-    [HttpGet("{id:guid}/photo")]
-    public async Task<IActionResult> Photo(Guid id, CancellationToken cancellationToken)
-    {
-        var entry = await artworks.FindAsync(OwnerId, id, cancellationToken);
-        if (entry is null)
-        {
-            return NotFound();
-        }
-
-        var stream = storage.OpenRead(entry.Photo.StorageKey);
-        Response.Headers.CacheControl = "private, no-store";
-        Response.Headers.XContentTypeOptions = "nosniff";
-        return stream is null ? NotFound() : File(stream, entry.Photo.MediaType);
-    }
-
-    [HttpPost]
-    [RequestSizeLimit(IArtworkPhotoStorage.MaxPhotoBytes + 65536)]
-    [RequestFormLimits(MultipartBodyLengthLimit = IArtworkPhotoStorage.MaxPhotoBytes + 65536)]
-    public async Task<ActionResult<ArtworkDetails>> Create(
-        [FromForm] ArtworkUpload request, CancellationToken cancellationToken)
-    {
-        var ownerId = OwnerId;
-        var profile = await profiles.FindAsync(ownerId, request.ChildProfileId, cancellationToken);
-        if (profile is null)
-        {
-            return NotFound();
-        }
-
-        var today = DateOnly.FromDateTime(clock.GetUtcNow().UtcDateTime);
-        if (request.CreationDate < profile.BirthDate || request.CreationDate > today)
-        {
-            ModelState.AddModelError(nameof(request.CreationDate), "La fecha debe estar entre el nacimiento y hoy.");
-        }
-
-        request.CropX = Math.Round(request.CropX, 6);
-        request.CropY = Math.Round(request.CropY, 6);
-        request.CropWidth = Math.Round(request.CropWidth, 6);
-        request.CropHeight = Math.Round(request.CropHeight, 6);
-        if (request.CropX < 0 || request.CropY < 0 || request.CropWidth <= 0 || request.CropHeight <= 0 || request.CropX + request.CropWidth > 1 || request.CropY + request.CropHeight > 1 || request.QuarterTurns is < 0 or > 3)
-        {
-            ModelState.AddModelError("PhotoAdjustment", "El recorte debe quedar dentro de la fotografía y el giro debe ser válido.");
-        }
-
-        if (request.Photo.Length == 0 || request.Photo.Length > IArtworkPhotoStorage.MaxPhotoBytes)
-        {
-            ModelState.AddModelError(nameof(request.Photo), "La fotografía debe ocupar entre 1 byte y 10 MiB.");
-        }
-
-        if (!ModelState.IsValid)
-        {
-            return ValidationProblem(ModelState);
-        }
-
-        await using var upload = request.Photo.OpenReadStream();
-        var image = await ReadPhotoAsync(upload, cancellationToken);
-        if (image is null)
-        {
-            ModelState.AddModelError(nameof(request.Photo), "Se admiten fotografías JPEG o PNG válidas de hasta 40 megapíxeles.");
-            return ValidationProblem(ModelState);
-        }
-
-        var (mediaType, width, height) = image.Value;
-
-        var artwork = new Artwork(
-            profile.Id, request.Title, request.Description, request.CreationDate!.Value, request.OriginalStatus!.Value, request.OriginalLocation, request.CreationPlace);
-        upload.Position = 0;
-        var storageKey = await storage.SaveAsync(upload, mediaType, cancellationToken);
-        var photo = new ArtworkPhoto(artwork.Id, storageKey, mediaType, width, height);
-        photo.Adjust(request.CropX, request.CropY, request.CropWidth, request.CropHeight, request.QuarterTurns);
-        photo.SetColor(request.Brightness, request.Contrast, request.Warmth, request.Filter);
-        bool saved;
-
-        try
-        {
-            saved = await artworks.AddAsync(ownerId, artwork, photo, CancellationToken.None);
-        }
-        catch
-        {
-            storage.Delete(storageKey);
-            throw;
-        }
-
-        if (!saved)
-        {
-            storage.Delete(storageKey);
-            return NotFound();
-        }
-
-        return CreatedAtAction(nameof(Get), new { id = artwork.Id }, ArtworkDetails.From(new ArtworkEntry(artwork, photo)));
     }
 
     [HttpDelete("{id:guid}")]
@@ -292,6 +201,32 @@ public sealed class ArtworksController(
         }
     }
 
+    [HttpGet("{id:guid}/photo")]
+    public async Task<IActionResult> PhotoAsync(Guid id, CancellationToken cancellationToken, [FromQuery] bool download = false)
+    {
+        ArtworkEntry? entry = await artworks.FindAsync(OwnerId, id, cancellationToken);
+        if (entry is null)
+        {
+            return NotFound();
+        }
+
+        Stream? stream = storage.OpenRead(entry.Photo.StorageKey);
+        Response.Headers.CacheControl = "private, no-store";
+        Response.Headers.XContentTypeOptions = "nosniff";
+        if (stream is null)
+        {
+            return NotFound();
+        }
+
+        if (download)
+        {
+            string extension = entry.Photo.MediaType == "image/jpeg" ? "jpg" : "png";
+            return File(stream, entry.Photo.MediaType, $"obra-{id:N}.{extension}");
+        }
+
+        return File(stream, entry.Photo.MediaType);
+    }
+
     [HttpPut("{id:guid}/photo-adjustment")]
     public async Task<ActionResult<ArtworkDetails>> AdjustPhotoAsync(Guid id, PhotoAdjustmentInput request, CancellationToken cancellationToken)
     {
@@ -334,7 +269,7 @@ public sealed class ArtworksController(
         ArtworkPhoto photo = entry.Photo;
         if (photo.CropX == 0 && photo.CropY == 0 && photo.CropWidth == 1 && photo.CropHeight == 1 && photo.QuarterTurns == 0 && photo.Brightness == 0 && photo.Contrast == 0 && photo.Warmth == 0 && photo.Filter == 0)
         {
-            return await Photo(id, cancellationToken);
+            return await PhotoAsync(id, cancellationToken);
         }
 
         using Stream? stream = storage.OpenRead(photo.StorageKey);
@@ -370,39 +305,141 @@ public sealed class ArtworksController(
         return thumbnail is null ? UnprocessableEntity() : File(thumbnail, entry.Photo.MediaType);
     }
 
+    [HttpPost]
+    [RequestSizeLimit(IArtworkPhotoStorage.MaxPhotoBytes + 65536)]
+    [RequestFormLimits(MultipartBodyLengthLimit = IArtworkPhotoStorage.MaxPhotoBytes + 65536)]
+    public async Task<ActionResult<ArtworkDetails>> CreateAsync(
+        [FromForm] ArtworkUpload request, CancellationToken cancellationToken)
+    {
+        Guid ownerId = OwnerId;
+        ChildProfile? profile = await profiles.FindAccessibleAsync(ownerId, request.ChildProfileId, cancellationToken);
+        if (profile is null)
+        {
+            return NotFound();
+        }
+
+        if (request.UploadId == Guid.Empty)
+        {
+            ModelState.AddModelError(nameof(request.UploadId), "El identificador de subida no es válido.");
+            return ValidationProblem(ModelState);
+        }
+
+        if (request.UploadId is { } existingId && await artworks.FindAsync(ownerId, existingId, cancellationToken) is { } existing)
+        {
+            return existing.Artwork.ChildProfileId == profile.Id ? ArtworkDetails.From(existing) : Conflict();
+        }
+
+        DateOnly today = DateOnly.FromDateTime(clock.GetUtcNow().UtcDateTime);
+        if (request.CreationDate < profile.BirthDate || request.CreationDate > today)
+        {
+            ModelState.AddModelError(nameof(request.CreationDate), "La fecha debe estar entre el nacimiento y hoy.");
+        }
+
+        request.CropX = Math.Round(request.CropX, 6);
+        request.CropY = Math.Round(request.CropY, 6);
+        request.CropWidth = Math.Round(request.CropWidth, 6);
+        request.CropHeight = Math.Round(request.CropHeight, 6);
+        if (request.CropX < 0 || request.CropY < 0 || request.CropWidth <= 0 || request.CropHeight <= 0 || request.CropX + request.CropWidth > 1 || request.CropY + request.CropHeight > 1 || request.QuarterTurns is < 0 or > 3)
+        {
+            ModelState.AddModelError("PhotoAdjustment", "El recorte debe quedar dentro de la fotografía y el giro debe ser válido.");
+        }
+
+        if (request.Photo.Length == 0 || request.Photo.Length > IArtworkPhotoStorage.MaxPhotoBytes)
+        {
+            ModelState.AddModelError(nameof(request.Photo), "La fotografía debe ocupar entre 1 byte y 10 MiB.");
+        }
+
+        if (!ModelState.IsValid)
+        {
+            return ValidationProblem(ModelState);
+        }
+
+        await using Stream upload = request.Photo.OpenReadStream();
+        (string MediaType, int Width, int Height)? image = await ReadPhotoAsync(upload, cancellationToken);
+        if (image is null)
+        {
+            ModelState.AddModelError(nameof(request.Photo), "Se admiten fotografías JPEG o PNG válidas de hasta 40 megapíxeles.");
+            return ValidationProblem(ModelState);
+        }
+
+        (string? mediaType, int width, int height) = image.Value;
+
+        Artwork artwork = new(
+            profile.Id, request.Title, request.Description, request.CreationDate!.Value, request.OriginalStatus!.Value, request.OriginalLocation, request.UploadId.GetValueOrDefault(), request.CreationPlace);
+        upload.Position = 0;
+        string storageKey = await storage.SaveAsync(upload, mediaType, cancellationToken);
+        ArtworkPhoto photo = new(artwork.Id, storageKey, mediaType, width, height);
+        photo.Adjust(request.CropX, request.CropY, request.CropWidth, request.CropHeight, request.QuarterTurns);
+        photo.SetColor(request.Brightness, request.Contrast, request.Warmth, request.Filter);
+        ArtworkWriteResult saved;
+
+        try
+        {
+            saved = await artworks.AddAsync(ownerId, artwork, photo, CancellationToken.None);
+        }
+        catch (TimeoutException)
+        {
+            storage.Delete(storageKey);
+            return Problem(statusCode: 409, title: "Otro cambio del perfil sigue en curso. Inténtalo de nuevo.");
+        }
+        catch
+        {
+            storage.Delete(storageKey);
+            throw;
+        }
+
+        if (saved != ArtworkWriteResult.Saved)
+        {
+            storage.Delete(storageKey);
+            if (saved == ArtworkWriteResult.InvalidDate)
+            {
+                return Problem(statusCode: 409, title: "La fecha de nacimiento ha cambiado. Revisa la fecha de la obra.");
+            }
+
+            ArtworkEntry? savedEntry = await artworks.FindAsync(ownerId, artwork.Id, CancellationToken.None);
+            return savedEntry is not null && savedEntry.Artwork.ChildProfileId == profile.Id
+                ? ArtworkDetails.From(savedEntry)
+                : NotFound();
+        }
+
+        return CreatedAtAction(nameof(GetAsync), new { id = artwork.Id }, ArtworkDetails.From(new ArtworkEntry(artwork, photo)));
+    }
+
     private static async Task<(string MediaType, int Width, int Height)?> ReadPhotoAsync(
         Stream upload, CancellationToken cancellationToken)
     {
-        using var buffer = new MemoryStream();
+        using MemoryStream buffer = new();
         await upload.CopyToAsync(buffer, cancellationToken);
-        using var data = SKData.CreateCopy(buffer.ToArray());
-        using var codec = SKCodec.Create(data);
+        using SKData data = SKData.CreateCopy(buffer.ToArray());
+        using SKCodec? codec = SKCodec.Create(data);
         if (codec is null || codec.EncodedFormat is not (SKEncodedImageFormat.Jpeg or SKEncodedImageFormat.Png))
         {
             return null;
         }
 
-        var width = codec.Info.Width;
-        var height = codec.Info.Height;
+        int width = codec.Info.Width;
+        int height = codec.Info.Height;
         if (width <= 0 || height <= 0 || (long)width * height > 40_000_000)
         {
             return null;
         }
 
         cancellationToken.ThrowIfCancellationRequested();
-        var imageInfo = new SKImageInfo(width, height, SKColorType.Rgba8888, SKAlphaType.Premul);
-        using var bitmap = new SKBitmap(imageInfo);
+        SKImageInfo imageInfo = new(width, height, SKColorType.Rgba8888, SKAlphaType.Premul);
+        using SKBitmap bitmap = new(imageInfo);
         if (codec.GetPixels(imageInfo, bitmap.GetPixels()) != SKCodecResult.Success)
         {
             return null;
         }
 
-        var mediaType = codec.EncodedFormat == SKEncodedImageFormat.Jpeg ? "image/jpeg" : "image/png";
+        string mediaType = codec.EncodedFormat == SKEncodedImageFormat.Jpeg ? "image/jpeg" : "image/png";
         return (mediaType, width, height);
     }
 
     public sealed class ArtworkUpload
     {
+        public Guid? UploadId { get; set; }
+
         [ModelBinder(BinderType = typeof(InvariantDecimalModelBinder))]
         public decimal CropX { get; set; }
         [ModelBinder(BinderType = typeof(InvariantDecimalModelBinder))]
@@ -443,14 +480,17 @@ public sealed class ArtworksController(
 
     public sealed record ArtworkDetails(
         Guid Id, Guid ChildProfileId, string Title, string? Description,
-        DateOnly CreationDate, OriginalStatus OriginalStatus, string PhotoUrl, IReadOnlyList<string> Labels, bool IsFavorite, string? OriginalLocation, string PreviewUrl, PhotoAdjustmentDetails Adjustment, string ThumbnailUrl, string? CreationPlace, bool HasVoiceNote)
+        DateOnly CreationDate, OriginalStatus OriginalStatus, string? OriginalLocation, string PhotoUrl, IReadOnlyList<string> Labels, bool IsFavorite, string PreviewUrl, PhotoAdjustmentDetails Adjustment, string? CreationPlace, bool HasVoiceNote, string ThumbnailUrl)
     {
-        public static ArtworkDetails From(ArtworkEntry entry) => new(
+        public static ArtworkDetails From(ArtworkEntry entry)
+        {
+            return new(
             entry.Artwork.Id, entry.Artwork.ChildProfileId, entry.Artwork.Title,
-            entry.Artwork.Description, entry.Artwork.CreationDate, entry.Artwork.OriginalStatus,
-            $"/api/artworks/{entry.Artwork.Id}/photo", entry.Labels, entry.IsFavorite, entry.Artwork.OriginalLocation,
+            entry.Artwork.Description, entry.Artwork.CreationDate, entry.Artwork.OriginalStatus, entry.Artwork.OriginalLocation,
+            $"/api/artworks/{entry.Artwork.Id}/photo", entry.Labels ?? [], entry.IsFavorite,
             FormattableString.Invariant($"/api/artworks/{entry.Artwork.Id}/preview?v={entry.Photo.CropX}-{entry.Photo.CropY}-{entry.Photo.CropWidth}-{entry.Photo.CropHeight}-{entry.Photo.QuarterTurns}-{entry.Photo.Brightness}-{entry.Photo.Contrast}-{entry.Photo.Warmth}-{entry.Photo.Filter}"),
-            new PhotoAdjustmentDetails(entry.Photo.CropX, entry.Photo.CropY, entry.Photo.CropWidth, entry.Photo.CropHeight, entry.Photo.QuarterTurns, entry.Photo.Brightness, entry.Photo.Contrast, entry.Photo.Warmth, entry.Photo.Filter),
-            FormattableString.Invariant($"/api/artworks/{entry.Artwork.Id}/thumbnail?v={entry.Photo.CropX}-{entry.Photo.CropY}-{entry.Photo.CropWidth}-{entry.Photo.CropHeight}-{entry.Photo.QuarterTurns}-{entry.Photo.Brightness}-{entry.Photo.Contrast}-{entry.Photo.Warmth}-{entry.Photo.Filter}"), entry.Artwork.CreationPlace, entry.HasVoiceNote);
+            new PhotoAdjustmentDetails(entry.Photo.CropX, entry.Photo.CropY, entry.Photo.CropWidth, entry.Photo.CropHeight, entry.Photo.QuarterTurns, entry.Photo.Brightness, entry.Photo.Contrast, entry.Photo.Warmth, entry.Photo.Filter), entry.Artwork.CreationPlace, entry.HasVoiceNote,
+            FormattableString.Invariant($"/api/artworks/{entry.Artwork.Id}/thumbnail?v={entry.Photo.CropX}-{entry.Photo.CropY}-{entry.Photo.CropWidth}-{entry.Photo.CropHeight}-{entry.Photo.QuarterTurns}-{entry.Photo.Brightness}-{entry.Photo.Contrast}-{entry.Photo.Warmth}-{entry.Photo.Filter}"));
+        }
     }
 }

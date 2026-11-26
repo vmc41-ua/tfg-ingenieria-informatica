@@ -6,7 +6,7 @@ public interface IArtworkRepository
 {
     Task<IReadOnlyList<ArtworkEntry>> ListAsync(Guid ownerId, CancellationToken cancellationToken);
     Task<ArtworkEntry?> FindAsync(Guid ownerId, Guid artworkId, CancellationToken cancellationToken);
-    Task<bool> AddAsync(Guid ownerId, Artwork artwork, ArtworkPhoto photo, CancellationToken cancellationToken);
+    Task<ArtworkWriteResult> AddAsync(Guid ownerId, Artwork artwork, ArtworkPhoto photo, CancellationToken cancellationToken);
     Task<IReadOnlyList<ImageAnnotation>> ListAnnotationsAsync(Guid photoId, CancellationToken cancellationToken);
     Task AddAnnotationAsync(ImageAnnotation annotation, CancellationToken cancellationToken);
     Task<bool> RenameAnnotationAsync(Guid photoId, Guid annotationId, string label, CancellationToken cancellationToken);
@@ -24,4 +24,4 @@ public sealed record ArtworkEntry(Artwork Artwork, ArtworkPhoto Photo)
     public bool HasVoiceNote { get; init; }
 }
 
-public enum ArtworkWriteResult { Saved, NotFound, InvalidDate }
+public enum ArtworkWriteResult { Saved, NotFound, InvalidDate, AlreadyExists }

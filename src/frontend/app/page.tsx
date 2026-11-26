@@ -4,11 +4,9 @@ import Image from "next/image";
 import { useEffect, useRef, useState, type FormEvent } from "react";
 import DateField from "./date-field";
 import ArtworkUpload from "./artwork-upload";
+import ArtworkViewer from "./artwork-viewer";
+import ArtworkEditor from "./artwork-editor";
 import ArtworkCollections from "./artwork-collections";
-import ArtworkMembership from "./artwork-membership";
-import ArtworkAnnotations from "./artwork-annotations";
-import VoiceNote from "./voice-note";
-import CreativeProcess from "./creative-process";
 import ProfileSharing from "./profile-sharing";
 import OutlineIcon from "./outline-icon";
 import { Field, ValidatedForm } from "./form-validation";
@@ -26,7 +24,14 @@ export default function Home() {
   const [panel, setPanel] = useState<"gallery" | "profiles" | "upload" | "collections">("gallery");
   const [collectionView, setCollectionView] = useState<string | null>(null);
   const [selectedArtwork, setSelectedArtwork] = useState<Artwork | null>(null);
-  const detailHeading = useRef<HTMLHeadingElement>(null);
+  const [editingArtwork, setEditingArtwork] = useState<Artwork | null>(null);
+  const [artworkSequence, setArtworkSequence] = useState<string[]>([]);
+  const detailRegion = useRef<HTMLElement | null>(null);
+  const detailCloseButton = useRef<HTMLButtonElement | null>(null);
+  const galleryReturn = useRef<{ id: string; top: number; collection: boolean } | null>(null);
+  const returnToArtwork = useRef<string | null>(null);
+  const [uploadVisited, setUploadVisited] = useState(false);
+  const [pendingUploadCount, setPendingUploadCount] = useState(0);
   const [search, setSearch] = useState("");
   const [child, setChild] = useState("");
   const [status, setStatus] = useState("");
@@ -66,9 +71,44 @@ export default function Home() {
     return () => window.removeEventListener("popstate", restoreCollection);
   }, []);
 
-  useEffect(() => { if (selectedArtwork) detailHeading.current?.focus(); }, [selectedArtwork?.id]);
+  useEffect(() => {
+    if (loading || loadFailed || (panel !== "gallery" && panel !== "collections")) return;
+    if (selectedArtwork) {
+      detailCloseButton.current?.focus({ preventScroll: true });
+      detailRegion.current?.scrollIntoView({ block: "start" });
+    } else if (returnToArtwork.current) {
+      const origin = galleryReturn.current;
+      const card = document.getElementById((origin?.collection ? "collection-artwork" : "artwork") + "-" + returnToArtwork.current);
+      returnToArtwork.current = null;
+      requestAnimationFrame(() => { card?.focus({ preventScroll: true }); if (origin) window.scrollTo({ top: origin.top }); card?.scrollIntoView({ block: "nearest" }); });
+      galleryReturn.current = null;
+    }
+  }, [selectedArtwork?.id, panel, loading, loadFailed]);
+
+  function openArtwork(artwork: Artwork, sequence?: string[]) {
+    if (!selectedArtwork) {
+      galleryReturn.current = { id: artwork.id, top: window.scrollY, collection: !!collectionView };
+      setArtworkSequence(sequence ?? filtered.map(item => item.id));
+    }
+    setSelectedArtwork(artwork);
+  }
+  function closeArtwork() {
+    returnToArtwork.current = galleryReturn.current?.id ?? selectedArtwork?.id ?? null;
+    setSelectedArtwork(null);
+  }
+  function startUpload() {
+    if (busy || loading || loadFailed) return;
+    if (!profiles.length) { navigate(true); return; }
+    setEditingArtwork(null);
+    setUploadVisited(true);
+    setPanel("upload");
+    setError(""); setNotice("");
+  }
+
+  useEffect(() => { if (!email) { setUploadVisited(false); setPendingUploadCount(0); } }, [email]);
 
   function showCollections() {
+    setEditingArtwork(null);
     setPanel("collections");
     setCollectionView(null);
     setSelectedArtwork(null);
@@ -179,6 +219,7 @@ export default function Home() {
   }
 
   function navigate(showForm: boolean, profile: Profile | null = null) {
+    setEditingArtwork(null);
     setSharing(null);
     setCollectionView(null);
     setSelectedArtwork(null);
@@ -239,6 +280,7 @@ export default function Home() {
   }).sort((a, b) => order === "oldest" ? a.creationDate.localeCompare(b.creationDate) : b.creationDate.localeCompare(a.creationDate));
 
   function showGallery() {
+    setEditingArtwork(null);
     setCollectionView(null);
     setSelectedArtwork(null);
     rememberCollection(null, "gallery");
@@ -247,6 +289,25 @@ export default function Home() {
     setConfirmProfileDelete(null);
     setError("");
     setNotice("");
+  }
+
+  function updateArtwork(artwork: Artwork) {
+    setArtworks(items => items.map(item => item.id === artwork.id ? artwork : item));
+    setSelectedArtwork(current => current?.id === artwork.id ? artwork : current);
+  }
+  function toggleFavorite(artwork: Artwork) {
+    const isFavorite = !artwork.isFavorite;
+    void perform(async () => {
+      await api("/artworks/" + artwork.id + "/favorite", "PUT", { isFavorite });
+      updateArtwork({ ...artwork, isFavorite });
+    }, "No se pudo actualizar el favorito.");
+  }
+  function deleteArtwork(artwork: Artwork) {
+    void perform(async () => {
+      await api("/artworks/" + artwork.id, "DELETE");
+      setArtworks(items => items.filter(item => item.id !== artwork.id));
+      closeArtwork(); setNotice("Obra eliminada.");
+    }, "No se pudo eliminar la obra. Actualiza la galería e inténtalo de nuevo.");
   }
 
   if (email === undefined) return <main className="workspace"><p role="status">Cargando…</p></main>;
@@ -303,7 +364,7 @@ export default function Home() {
         {!loading && !loadFailed && panel === "gallery" && !collectionView && !selectedArtwork && (
           <header className="section-heading gallery-heading">
             <div><h1 id="gallery-title">Nuestra galería</h1><p className="section-intro">Un lugar para volver a sus creaciones.</p></div>
-            <button type="button" className="button primary" disabled={busy} onClick={() => { if (profiles.length) setPanel("upload"); else navigate(true); }}><OutlineIcon name="plus" /> {profiles.length ? "Añadir obra" : "Crear perfil"}</button>
+            <button type="button" className="button primary" disabled={busy} onClick={startUpload}><OutlineIcon name="plus" /> {profiles.length ? "Añadir obra" : "Crear perfil"}</button>
           </header>
         )}
         {!loading && !loadFailed && <div hidden={(panel !== "collections" && panel !== "gallery") || !!selectedArtwork}>
@@ -315,7 +376,7 @@ export default function Home() {
               setCollectionView(view);
               rememberCollection(view, panel === "collections" ? "collections" : "gallery");
             }}
-            onOpenArtwork={artwork => setSelectedArtwork(artwork)} />
+            onOpenArtwork={(artwork, _collectionId, artworkIds) => openArtwork(artwork, artworkIds)} />
         </div>}
         {!loading && !loadFailed && panel === "gallery" && !collectionView && !selectedArtwork && <section aria-labelledby="gallery-title">
 
@@ -341,7 +402,7 @@ export default function Home() {
             </div>
           </section>}
           {filtered.length > 0 ? <ul className="gallery-grid">{filtered.map(artwork => <li key={artwork.id} className="artwork-card">
-            <button type="button" className="card-link" disabled={busy} onClick={() => setSelectedArtwork(artwork)}>
+            <button type="button" id={`artwork-${artwork.id}`} className="card-link" disabled={busy} onClick={() => openArtwork(artwork)}>
               <img src={artwork.thumbnailUrl ?? artwork.photoUrl} alt="" loading="lazy" decoding="async" />
               <div className="card-caption"><h2>{artwork.title}</h2><p>{profileById.get(artwork.childProfileId)?.name} · {dateLabel(artwork.creationDate)}</p></div>
             </button>
@@ -352,39 +413,34 @@ export default function Home() {
         </section>}
 
 
-        {!loading && !loadFailed && selectedArtwork && (panel === "gallery" || panel === "collections") && <section className="collection-artwork-detail artwork-detail" aria-labelledby="selected-artwork-title">
-          <button type="button" className="text-button" disabled={busy} onClick={() => setSelectedArtwork(null)}>{collectionView ? "Volver a la colección" : "Volver a la galería"}</button>
-          <h1 id="selected-artwork-title" ref={detailHeading} tabIndex={-1}>{selectedArtwork.title}</h1>
-          <p>{profileById.get(selectedArtwork.childProfileId)?.name} · {dateLabel(selectedArtwork.creationDate)}</p>
-          <ArtworkAnnotations key={selectedArtwork.id} artwork={selectedArtwork}
-            editable={profileById.get(selectedArtwork.childProfileId)?.canManage ?? false}
-            onBusyChange={setBusy}
-            onLabelsChange={labels => {
-              const updated = { ...selectedArtwork, labels };
-              setArtworks(items => items.map(item => item.id === updated.id ? updated : item));
-              setSelectedArtwork(updated);
-            }} />
-          {selectedArtwork.description && <p>{selectedArtwork.description}</p>}
-          <VoiceNote key={"voice-note-" + selectedArtwork.id} artwork={selectedArtwork}
-            editable={profileById.get(selectedArtwork.childProfileId)?.canManage ?? false}
-            disabled={busy} onBusyChange={setBusy}
-            onChange={hasVoiceNote => {
-              const id = selectedArtwork.id;
-              setArtworks(items => items.map(item => item.id === id ? { ...item, hasVoiceNote } : item));
-              setSelectedArtwork(current => current?.id === id ? { ...current, hasVoiceNote } : current);
-            }} />
-          <CreativeProcess key={"creative-process-" + selectedArtwork.id}
-            artwork={selectedArtwork} artworks={artworks}
-            editable={profileById.get(selectedArtwork.childProfileId)?.canManage ?? false}
-            disabled={busy} onBusyChange={setBusy} onOpen={setSelectedArtwork} />
-          <ArtworkMembership key={selectedArtwork.id} artworkId={selectedArtwork.id} disabled={busy} onBusyChange={setBusy} />
+        {!loading && !loadFailed && selectedArtwork && (panel === "gallery" || panel === "collections") && <section ref={detailRegion} className="artwork-detail artwork-viewer" aria-label="Detalle de la obra">
+          <ArtworkViewer key={selectedArtwork.id} artwork={selectedArtwork} profile={profileById.get(selectedArtwork.childProfileId)} artworks={artworks}
+            busy={busy} onBusyChange={setBusy} closeButton={detailCloseButton} onClose={closeArtwork} fromCollection={!!collectionView}
+            onOpen={openArtwork} previous={artworks.find(item => item.id === artworkSequence[artworkSequence.indexOf(selectedArtwork.id) - 1])}
+            next={artworks.find(item => item.id === artworkSequence[artworkSequence.indexOf(selectedArtwork.id) + 1])}
+            position={Math.max(1, artworkSequence.indexOf(selectedArtwork.id) + 1)} total={artworkSequence.includes(selectedArtwork.id) ? artworkSequence.length : 1}
+            onFavorite={() => toggleFavorite(selectedArtwork)}
+            onEdit={() => { setEditingArtwork(selectedArtwork); setPanel("upload"); setError(""); setNotice(""); }}
+            onDelete={() => deleteArtwork(selectedArtwork)}
+            onLabels={labels => updateArtwork({ ...selectedArtwork, labels })}
+            onVoice={hasVoiceNote => updateArtwork({ ...selectedArtwork, hasVoiceNote })}
+            onStatus={originalStatus => { const current = selectedArtwork; void perform(async () => {
+              const updated = await api<Artwork>("/artworks/" + current.id, "PUT", { title: current.title, description: current.description, creationDate: current.creationDate, originalStatus, originalLocation: current.originalLocation, creationPlace: current.creationPlace });
+              updateArtwork(updated); setNotice("Estado del original actualizado.");
+            }, "No se pudo cambiar el estado del original."); }} />
         </section>}
 
-        {!loading && !loadFailed && panel === "upload" && <ArtworkUpload profiles={profiles}
-          onBusyChange={setBusy}
-          onSessionExpired={() => { setEmail(null); setProfiles([]); setArtworks([]); setError("La sesión ha terminado. Vuelve a entrar."); }}
-          onSaved={artwork => setArtworks(items => [...items.filter(item => item.id !== artwork.id), artwork])}
-          onDone={showGallery} />}
+        {!loading && !loadFailed && panel === "upload" && editingArtwork && profileById.get(editingArtwork.childProfileId) && <ArtworkEditor key={editingArtwork.id}
+          artwork={editingArtwork} profile={profileById.get(editingArtwork.childProfileId)!} onBusyChange={setBusy}
+          onCancel={() => { setEditingArtwork(null); setPanel(collectionView ? (new URLSearchParams(window.location.search).get("section") === "collections" ? "collections" : "gallery") : "gallery"); }}
+          onSaved={updated => { updateArtwork(updated); setEditingArtwork(null); setPanel(collectionView ? (new URLSearchParams(window.location.search).get("section") === "collections" ? "collections" : "gallery") : "gallery"); setNotice("Obra actualizada."); }} />}
+        {!loading && !loadFailed && uploadVisited && <div hidden={panel !== "upload" || !!editingArtwork}>
+          {panel !== "upload" && pendingUploadCount > 0 && <span className="sr-only">Hay fotografías pendientes de guardar.</span>}
+          <ArtworkUpload profiles={profiles} onPendingChange={setPendingUploadCount} onBusyChange={setBusy}
+            onSessionExpired={() => { setEmail(null); setProfiles([]); setArtworks([]); setError("La sesión ha terminado. Vuelve a entrar."); }}
+            onSaved={artwork => setArtworks(items => [...items.filter(item => item.id !== artwork.id), artwork])}
+            onDone={count => { setUploadVisited(false); setPendingUploadCount(0); showGallery(); if (count) setNotice(count === 1 ? "Obra guardada." : count + " obras guardadas."); }} />
+        </div>}
         {!loading && !loadFailed && panel === "profiles" && !formOpen && <section className="profiles-page" aria-labelledby="profiles-title">
           <header className="section-heading profiles-heading">
             <h1 id="profiles-title">Nuestros pequeños artistas</h1>

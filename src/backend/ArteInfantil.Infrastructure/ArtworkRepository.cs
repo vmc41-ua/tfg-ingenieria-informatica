@@ -52,26 +52,42 @@ public sealed class ArtworkRepository(FamilyDbContext db) : IArtworkRepository
         return entry with { Labels = labels };
     }
 
-    public async Task<bool> AddAsync(Guid ownerId, Artwork artwork, ArtworkPhoto photo, CancellationToken cancellationToken)
+    public async Task<ArtworkWriteResult> AddAsync(Guid ownerId, Artwork artwork, ArtworkPhoto photo, CancellationToken cancellationToken)
     {
         if (photo.ArtworkId != artwork.Id)
         {
             throw new ArgumentException("La fotografía no está vinculada a esta obra.", nameof(photo));
         }
 
-        var ownsProfile = await db.ChildProfiles.AnyAsync(
-            profile => profile.Id == artwork.ChildProfileId && profile.OwnerId == ownerId,
-            cancellationToken);
-
-        if (!ownsProfile)
+        await using IDbContextTransaction transaction = await db.Database.BeginTransactionAsync(cancellationToken);
+        await ChildProfileLock.AcquireAsync(db, artwork.ChildProfileId, cancellationToken);
+        ChildProfile? profile = await db.ChildProfiles.AsNoTracking().SingleOrDefaultAsync(
+            profile => profile.Id == artwork.ChildProfileId && (profile.OwnerId == ownerId ||
+                db.ChildProfileAccesses.Any(access => access.ProfileId == profile.Id && access.AccountId == ownerId)), cancellationToken);
+        if (profile is null)
         {
-            return false;
+            return ArtworkWriteResult.NotFound;
+        }
+
+        if (artwork.CreationDate < profile.BirthDate)
+        {
+            return ArtworkWriteResult.InvalidDate;
         }
 
         db.Artworks.Add(artwork);
         db.ArtworkPhotos.Add(photo);
-        await db.SaveChangesAsync(cancellationToken);
-        return true;
+        try
+        {
+            await db.SaveChangesAsync(cancellationToken);
+            await transaction.CommitAsync(cancellationToken);
+            return ArtworkWriteResult.Saved;
+        }
+        catch (DbUpdateException exception) when (exception.InnerException is SqlException { Number: 2601 or 2627 })
+        {
+            db.Entry(artwork).State = EntityState.Detached;
+            db.Entry(photo).State = EntityState.Detached;
+            return ArtworkWriteResult.AlreadyExists;
+        }
     }
 
     public async Task<IReadOnlyList<ImageAnnotation>> ListAnnotationsAsync(Guid photoId, CancellationToken cancellationToken)
