@@ -1,122 +1,98 @@
 ﻿"use client";
 
+import { Field, ValidatedForm } from "./form-validation";
+
 import Image from "next/image";
-import { useEffect, useRef, useState, type FormEvent } from "react";
-import DateField from "./date-field";
 import ArtworkUpload from "./artwork-upload";
 import ArtworkViewer from "./artwork-viewer";
 import ArtworkEditor from "./artwork-editor";
 import ArtworkCollections from "./artwork-collections";
 import ProfileSharing from "./profile-sharing";
+import DateField from "./date-field";
+import CreationPlace from "./creation-place";
 import OutlineIcon from "./outline-icon";
-import { Field, ValidatedForm } from "./form-validation";
-import { api, ApiError, dateLabel, type Artwork, type Profile } from "./api";
+import { useEffect, useRef, useState, type FormEvent, type ReactNode } from "react";
 import logo from "../../../assets/branding/logo-oficial.png";
+import { ageAt, api, ApiError, dateLabel, localDate, type Artwork, type Profile } from "./api";
+
+type Panel = "gallery" | "profiles" | "profile-form" | "upload" | "account" | "collections";
+type Session = { email: string; displayName: string | null };
+
+const monthFormatter = new Intl.DateTimeFormat("es-ES", { month: "long", year: "numeric", timeZone: "UTC" });
+const monthLabel = (month: string) => monthFormatter.format(new Date(month + "-01T00:00:00Z"));
+
+function normalizeSearch(value: string) {
+  return value.toLocaleLowerCase("es").normalize("NFD").replace(/\p{M}/gu, "");
+}
+
+async function loadFamilyArchive() {
+  const profiles = await api<Profile[]>("/child-profiles");
+  const artworks = profiles.length ? await api<Artwork[]>("/artworks") : [];
+  return { profiles, artworks };
+}
 
 export default function Home() {
   const [email, setEmail] = useState<string | null | undefined>();
+  const [displayName, setDisplayName] = useState("");
   const [registering, setRegistering] = useState(false);
   const [accessErrors, setAccessErrors] = useState<Record<string, string>>({});
   const [profiles, setProfiles] = useState<Profile[]>([]);
   const [sharing, setSharing] = useState<Profile | null>(null);
   const [invitation, setInvitation] = useState("");
   const [artworks, setArtworks] = useState<Artwork[]>([]);
-  const [panel, setPanel] = useState<"gallery" | "profiles" | "upload" | "collections">("gallery");
+  const [panel, setPanel] = useState<Panel>("gallery");
   const [collectionView, setCollectionView] = useState<string | null>(null);
-  const [selectedArtwork, setSelectedArtwork] = useState<Artwork | null>(null);
-  const [editingArtwork, setEditingArtwork] = useState<Artwork | null>(null);
-  const [artworkSequence, setArtworkSequence] = useState<string[]>([]);
-  const detailRegion = useRef<HTMLElement | null>(null);
-  const detailCloseButton = useRef<HTMLButtonElement | null>(null);
-  const galleryReturn = useRef<{ id: string; top: number; collection: boolean } | null>(null);
-  const returnToArtwork = useRef<string | null>(null);
+  const returnToCollection = useRef<{ id: string; panel: "gallery" | "collections" } | null>(null);
   const [uploadVisited, setUploadVisited] = useState(false);
   const [pendingUploadCount, setPendingUploadCount] = useState(0);
+  const [editing, setEditing] = useState<Profile | null>(null);
+  const [confirmProfileDelete, setConfirmProfileDelete] = useState<Profile | null>(null);
+  const profileFormHeading = useRef<HTMLHeadingElement>(null);
+  const [selected, setSelected] = useState<Artwork | null>(null);
+  const [detailVisit, setDetailVisit] = useState(0);
+  const detailRegion = useRef<HTMLElement | null>(null);
+  const detailCloseButton = useRef<HTMLButtonElement | null>(null);
+  const returnToArtwork = useRef<string | null>(null);
+  const [artworkSequence, setArtworkSequence] = useState<string[]>([]);
+  const galleryReturn = useRef<{ id: string; top: number; collection: boolean } | null>(null);
+  const [editingArtwork, setEditingArtwork] = useState<Artwork | null>(null);
   const [search, setSearch] = useState("");
   const [child, setChild] = useState("");
+  const [place, setPlace] = useState("");
   const [status, setStatus] = useState("");
+  const [ageFrom, setAgeFrom] = useState("");
+  const [ageTo, setAgeTo] = useState("");
   const [favoritesOnly, setFavoritesOnly] = useState(false);
+  const [filtersOpen, setFiltersOpen] = useState(false);
   const [order, setOrder] = useState("recent");
-  const [editing, setEditing] = useState<Profile | null>(null);
-  const [formOpen, setFormOpen] = useState(false);
-  const [confirmProfileDelete, setConfirmProfileDelete] = useState<Profile | null>(null);
-  const [loading, setLoading] = useState(false);
+  const [busy, setBusy] = useState(false);
+  const [loading, setLoading] = useState(true);
   const [loadFailed, setLoadFailed] = useState(false);
   const [loadVersion, setLoadVersion] = useState(0);
-  const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const [notice, setNotice] = useState("");
-  const profileFormHeading = useRef<HTMLHeadingElement>(null);
 
 
-  function rememberCollection(id: string | null, origin: "gallery" | "collections") {
+  function rememberCollection(id: string | null, origin: "gallery" | "collections", replace = false) {
     const url = new URL(window.location.href);
-    if (id && id !== "new") url.searchParams.set("collection", id);
-    else url.searchParams.delete("collection");
-    if (origin === "collections") url.searchParams.set("section", origin);
-    else url.searchParams.delete("section");
-    if (url.href !== window.location.href) window.history.pushState(null, "", url);
+    if (id && id !== "new") { url.searchParams.set("collection", id); url.searchParams.set("section", origin); }
+    else { url.searchParams.delete("collection"); if (origin === "collections") url.searchParams.set("section", origin); else url.searchParams.delete("section"); }
+    if (url.href !== window.location.href) window.history[replace ? "replaceState" : "pushState"](null, "", url);
   }
-
   useEffect(() => {
     function restoreCollection() {
       const params = new URLSearchParams(window.location.search);
       const id = params.get("collection");
-      setCollectionView(id && /^[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}$/i.test(id) ? id : null);
+      const valid = id && /^[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}$/i.test(id) ? id : null;
+      setCollectionView(valid);
       setPanel(params.get("section") === "collections" ? "collections" : "gallery");
-      setSelectedArtwork(null);
+      setSelected(null);
+      returnToCollection.current = null;
     }
     restoreCollection();
     window.addEventListener("popstate", restoreCollection);
     return () => window.removeEventListener("popstate", restoreCollection);
   }, []);
-
-  useEffect(() => {
-    if (loading || loadFailed || (panel !== "gallery" && panel !== "collections")) return;
-    if (selectedArtwork) {
-      detailCloseButton.current?.focus({ preventScroll: true });
-      detailRegion.current?.scrollIntoView({ block: "start" });
-    } else if (returnToArtwork.current) {
-      const origin = galleryReturn.current;
-      const card = document.getElementById((origin?.collection ? "collection-artwork" : "artwork") + "-" + returnToArtwork.current);
-      returnToArtwork.current = null;
-      requestAnimationFrame(() => { card?.focus({ preventScroll: true }); if (origin) window.scrollTo({ top: origin.top }); card?.scrollIntoView({ block: "nearest" }); });
-      galleryReturn.current = null;
-    }
-  }, [selectedArtwork?.id, panel, loading, loadFailed]);
-
-  function openArtwork(artwork: Artwork, sequence?: string[]) {
-    if (!selectedArtwork) {
-      galleryReturn.current = { id: artwork.id, top: window.scrollY, collection: !!collectionView };
-      setArtworkSequence(sequence ?? filtered.map(item => item.id));
-    }
-    setSelectedArtwork(artwork);
-  }
-  function closeArtwork() {
-    returnToArtwork.current = galleryReturn.current?.id ?? selectedArtwork?.id ?? null;
-    setSelectedArtwork(null);
-  }
-  function startUpload() {
-    if (busy || loading || loadFailed) return;
-    if (!profiles.length) { navigate(true); return; }
-    setEditingArtwork(null);
-    setUploadVisited(true);
-    setPanel("upload");
-    setError(""); setNotice("");
-  }
-
-  useEffect(() => { if (!email) { setUploadVisited(false); setPendingUploadCount(0); } }, [email]);
-
-  function showCollections() {
-    setEditingArtwork(null);
-    setPanel("collections");
-    setCollectionView(null);
-    setSelectedArtwork(null);
-    setError("");
-    setNotice("");
-    rememberCollection(null, "collections");
-  }
-
 
   useEffect(() => {
     function readInvitation() {
@@ -125,33 +101,25 @@ export default function Home() {
     }
     readInvitation();
     window.addEventListener("hashchange", readInvitation);
-    return () => window.removeEventListener("hashchange", readInvitation);
-  }, []);
-
-  useEffect(() => { setSharing(null); }, [panel]);
-
-  function acceptInvitation() {
-    void perform(async () => {
-      await api("/child-profiles/invitations/accept", "POST", { code: invitation });
-      setInvitation("");
-      window.history.replaceState(null, "", window.location.pathname + window.location.search);
-      showGallery();
-      setLoadVersion(value => value + 1);
-      setNotice("Ya tienes acceso al perfil compartido.");
-    }, "No se pudo aceptar la invitación. Puede que ya se haya usado o haya caducado.");
-  }
-
-  useEffect(() => {
     let active = true;
-    api<{ email: string }>("/account/session").then(
-      result => { if (active) setEmail(result.email); },
+    api<Session>("/account/session").then(
+      result => {
+        if (!active) return;
+        setEmail(result.email);
+        setDisplayName(result.displayName ?? "");
+      },
       reason => {
         if (!active) return;
         setEmail(null);
-        if (!(reason instanceof ApiError && reason.status === 401)) setError("No se pudo conectar con Recuerdos. Comprueba que la API está en marcha.");
+        if (!(reason instanceof ApiError && reason.status === 401)) {
+          setError("No se pudo conectar con Recuerdos. Comprueba que la API está en marcha.");
+        }
       },
     );
-    return () => { active = false; };
+    return () => {
+      active = false;
+      window.removeEventListener("hashchange", readInvitation);
+    };
   }, []);
 
   useEffect(() => {
@@ -159,35 +127,95 @@ export default function Home() {
     let active = true;
     setLoading(true);
     setLoadFailed(false);
-    Promise.all([api<Profile[]>("/child-profiles"), api<Artwork[]>("/artworks")]).then(
-      ([savedProfiles, savedArtworks]) => { if (active) { setProfiles(savedProfiles); setArtworks(savedArtworks); setLoading(false); } },
+    setError("");
+    loadFamilyArchive().then(
+      ({ profiles: savedProfiles, artworks: savedArtworks }) => {
+        if (!active) return;
+        setProfiles(savedProfiles);
+        setArtworks(savedArtworks);
+        setLoading(false);
+      },
       reason => {
         if (!active) return;
         setLoading(false);
         if (reason instanceof ApiError && reason.status === 401) setEmail(null);
-        else { setLoadFailed(true); setError("No se pudo cargar la galería. Puedes volver a intentarlo."); }
+        else {
+          setLoadFailed(true);
+          setError("No se pudo cargar el archivo familiar. Puedes volver a intentarlo.");
+        }
       },
     );
     return () => { active = false; };
   }, [email, loadVersion]);
 
-  useEffect(() => {
-    if (formOpen) profileFormHeading.current?.focus();
-  }, [formOpen]);
+  useEffect(() => { window.scrollTo({ top: 0 }); }, [panel]);
 
+  useEffect(() => {
+    if (panel === "profile-form") profileFormHeading.current?.focus();
+  }, [panel]);
+
+  useEffect(() => {
+    if (!email) { setUploadVisited(false); setPendingUploadCount(0); }
+  }, [email]);
+
+  useEffect(() => {
+    if (!["gallery", "collections"].includes(panel) || loading || loadFailed) return;
+    if (selected) {
+      detailCloseButton.current?.focus({ preventScroll: true });
+      detailRegion.current?.scrollIntoView({ block: "start" });
+    } else if (returnToArtwork.current) {
+      const origin = galleryReturn.current;
+      const card = document.getElementById(`${origin?.collection ? "collection-artwork" : "artwork"}-${returnToArtwork.current}`);
+      returnToArtwork.current = null;
+      requestAnimationFrame(() => {
+        card?.focus({ preventScroll: true });
+        if (origin) window.scrollTo({ top: origin.top });
+        card?.scrollIntoView({ block: "nearest" });
+      });
+      galleryReturn.current = null;
+    }
+  }, [selected?.id, detailVisit, panel, loading, loadFailed]);
+
+  function openArtwork(artwork: Artwork, sequence?: string[]) {
+    if (!selected) {
+      galleryReturn.current = { id: artwork.id, top: window.scrollY, collection: !!collectionView };
+      setArtworkSequence(sequence ?? filtered.map(item => item.id));
+    }
+    setSelected(artwork);
+    setDetailVisit(value => value + 1);
+  }
+
+  function closeArtwork() {
+    const collection = returnToCollection.current;
+    if (collection) {
+      returnToArtwork.current = galleryReturn.current?.id ?? selected?.id ?? null;
+      setPanel(collection.panel);
+      setSelected(null);
+      setCollectionView(collection.id);
+      returnToCollection.current = null;
+      return;
+    }
+    returnToArtwork.current = galleryReturn.current?.id ?? selected?.id ?? null;
+    setSelected(null);
+  }
   async function perform(action: () => Promise<void>, fallback: string | ((reason: unknown) => string)) {
     setBusy(true);
     setError("");
     setNotice("");
-    try { await action(); }
-    catch (reason) {
+    try {
+      await action();
+    } catch (reason) {
       if (reason instanceof ApiError && reason.status === 401 && email) {
         setEmail(null);
         setProfiles([]);
         setArtworks([]);
         setError("La sesión ha terminado. Vuelve a entrar.");
-      } else setError(reason instanceof ApiError && [400, 409].includes(reason.status) ? reason.message : typeof fallback === "function" ? fallback(reason) : fallback);
-    } finally { setBusy(false); }
+      } else {
+        setError(reason instanceof ApiError && (reason.status === 400 || reason.status === 409) ? reason.message : typeof fallback === "function" ? fallback(reason) : fallback);
+      }
+    } finally {
+      setBusy(false);
+    }
   }
 
   function signIn(event: FormEvent<HTMLFormElement>) {
@@ -209,7 +237,8 @@ export default function Home() {
     void perform(async () => {
       if (registering) await api("/account/register", "POST", credentials);
       await api("/account/login", "POST", credentials);
-      const session = await api<{ email: string }>("/account/session");
+      const session = await api<Session>("/account/session");
+      setDisplayName(session.displayName ?? "");
       setEmail(session.email);
     }, reason => {
       if (reason instanceof ApiError && reason.status === 401) return "El correo o la contraseña no son correctos.";
@@ -218,15 +247,18 @@ export default function Home() {
     });
   }
 
-  function navigate(showForm: boolean, profile: Profile | null = null) {
+  function navigate(next: Panel) {
+    rememberCollection(null, next === "collections" ? "collections" : "gallery");
+    if (next === "upload") setUploadVisited(true);
+    returnToArtwork.current = null;
+    galleryReturn.current = null;
+    returnToCollection.current = null;
+    setCollectionView(null);
+    setPanel(next);
+    setSelected(null);
+    setEditing(null);
     setEditingArtwork(null);
     setSharing(null);
-    setCollectionView(null);
-    setSelectedArtwork(null);
-    rememberCollection(null, "gallery");
-    setPanel("profiles");
-    setFormOpen(showForm);
-    setEditing(profile);
     setConfirmProfileDelete(null);
     setError("");
     setNotice("");
@@ -245,8 +277,9 @@ export default function Home() {
         const profile = await api<Profile>("/child-profiles", "POST", data);
         setProfiles(items => [...items, profile]);
       }
-      navigate(false);
-      setNotice(currentProfile ? "Perfil actualizado." : "Perfil creado.");
+
+      navigate("profiles");
+      setNotice(currentProfile ? "Perfil actualizado." : "Perfil creado. Ya puedes guardar su primera obra.");
     }, "No se pudo guardar el perfil.");
   }
 
@@ -254,75 +287,132 @@ export default function Home() {
     void perform(async () => {
       await api(`/child-profiles/${profile.id}`, "DELETE");
       setProfiles(items => items.filter(item => item.id !== profile.id));
-      setConfirmProfileDelete(null);
+      if (child === profile.id) setChild("");
+      setEditing(null); setSharing(null); setConfirmProfileDelete(null);
       setNotice("Perfil eliminado.");
-    }, "No se pudo eliminar el perfil.");
+    }, "No se pudo eliminar el perfil. Actualiza la página e inténtalo de nuevo.");
+  }
+
+  function saveAccount(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    const fields = new FormData(event.currentTarget);
+    void perform(async () => {
+      const session = await api<Session>("/account/profile", "PUT", {
+        displayName: String(fields.get("displayName")).trim(),
+      });
+      setDisplayName(session.displayName ?? "");
+      setNotice("Perfil adulto actualizado.");
+    }, "No se pudo actualizar tu perfil.");
+  }
+
+  function changePassword(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    const form = event.currentTarget;
+    const fields = new FormData(form);
+    const newPassword = String(fields.get("newPassword"));
+    void perform(async () => {
+      if (newPassword !== fields.get("confirmPassword")) {
+        throw new ApiError(400, "Las contraseñas nuevas no coinciden.");
+      }
+
+      await api("/account/password", "PUT", {
+        currentPassword: String(fields.get("currentPassword")),
+        newPassword,
+      });
+      form.reset();
+      setNotice("Contraseña actualizada.");
+    }, "No se pudo cambiar la contraseña.");
+  }
+
+  function acceptInvitation() {
+    void perform(async () => {
+      await api("/child-profiles/invitations/accept", "POST", { code: invitation });
+      setInvitation("");
+      window.history.replaceState(null, "", window.location.pathname + window.location.search);
+      const { profiles: savedProfiles, artworks: savedArtworks } = await loadFamilyArchive();
+      setProfiles(savedProfiles);
+      setArtworks(savedArtworks);
+      navigate("gallery");
+      setNotice("Ya tienes acceso al perfil compartido.");
+    }, "No se pudo aceptar la invitación. Puede que ya se haya usado o haya caducado.");
   }
 
   function logout() {
     void perform(async () => {
       await api("/account/logout", "POST");
-      setEmail(null);
-      setProfiles([]);
-      setArtworks([]);
-      navigate(false);
+      setEmail(null); setDisplayName("");
+      setProfiles([]); setArtworks([]);
+      navigate("gallery");
     }, "No se pudo cerrar la sesión.");
   }
 
   const profileById = new Map(profiles.map(profile => [profile.id, profile]));
   const words = normalizeSearch(search).trim().split(/\s+/).filter(Boolean);
+  const minimumAge = ageFrom === "" ? 0 : Number(ageFrom);
+  const maximumAge = ageTo === "" ? 120 : Number(ageTo);
+  const invalidAgeRange = !Number.isInteger(minimumAge) || !Number.isInteger(maximumAge) ||
+    minimumAge < 0 || maximumAge > 120 || minimumAge > maximumAge;
+  const places = new Map<string, string>();
+  for (const artwork of artworks) {
+    if (artwork.creationPlace) places.set(normalizeSearch(artwork.creationPlace), artwork.creationPlace);
+  }
   const filtered = artworks.filter(artwork => {
-    const content = normalizeSearch(`${artwork.title} ${artwork.description ?? ""} ${(artwork.labels ?? []).join(" ")}`);
-    return (!child || artwork.childProfileId === child) &&
+    const profile = profileById.get(artwork.childProfileId);
+    const content = normalizeSearch(`${artwork.title} ${artwork.description ?? ""} ${artwork.originalLocation ?? ""} ${artwork.creationPlace ?? ""} ${artwork.labels.join(" ")}`);
+    const artworkAge = profile ? ageAt(profile.birthDate, artwork.creationDate) : null;
+    return !invalidAgeRange && (!favoritesOnly || artwork.isFavorite) && (!child || artwork.childProfileId === child) &&
       (!status || String(artwork.originalStatus) === status) &&
-      (!favoritesOnly || artwork.isFavorite === true) &&
+      (!place || (!!artwork.creationPlace && "place:" + normalizeSearch(artwork.creationPlace) === place)) &&
+      ((!ageFrom && !ageTo) || (artworkAge !== null && artworkAge >= minimumAge && artworkAge <= maximumAge)) &&
       words.every(word => content.includes(word));
-  }).sort((a, b) => order === "oldest" ? a.creationDate.localeCompare(b.creationDate) : b.creationDate.localeCompare(a.creationDate));
+  });
 
-  function showGallery() {
-    setEditingArtwork(null);
-    setCollectionView(null);
-    setSelectedArtwork(null);
-    rememberCollection(null, "gallery");
-    setPanel("gallery");
-    setFormOpen(false);
-    setConfirmProfileDelete(null);
-    setError("");
-    setNotice("");
-  }
+  filtered.sort((a, b) => order === "oldest" ? a.creationDate.localeCompare(b.creationDate) : b.creationDate.localeCompare(a.creationDate));
 
-  function updateArtwork(artwork: Artwork) {
-    setArtworks(items => items.map(item => item.id === artwork.id ? artwork : item));
-    setSelectedArtwork(current => current?.id === artwork.id ? artwork : current);
-  }
+  const grouped = filtered.reduce<Record<string, Artwork[]>>((months, artwork) => {
+    const month = artwork.creationDate.slice(0, 7);
+    (months[month] ??= []).push(artwork);
+    return months;
+  }, {});
+
   function toggleFavorite(artwork: Artwork) {
     const isFavorite = !artwork.isFavorite;
     void perform(async () => {
       await api("/artworks/" + artwork.id + "/favorite", "PUT", { isFavorite });
-      updateArtwork({ ...artwork, isFavorite });
+      setArtworks(items => items.map(item => item.id === artwork.id ? { ...item, isFavorite } : item));
+      setSelected(item => item?.id === artwork.id ? { ...item, isFavorite } : item);
     }, "No se pudo actualizar el favorito.");
   }
+
   function deleteArtwork(artwork: Artwork) {
     void perform(async () => {
       await api("/artworks/" + artwork.id, "DELETE");
       setArtworks(items => items.filter(item => item.id !== artwork.id));
-      closeArtwork(); setNotice("Obra eliminada.");
+      setSelected(null);
+        setNotice("Obra eliminada.");
     }, "No se pudo eliminar la obra. Actualiza la galería e inténtalo de nuevo.");
   }
 
-  if (email === undefined) return <main className="workspace"><p role="status">Cargando…</p></main>;
+  if (email === undefined) {
+    return <main className="loading" role="status">Abriendo Recuerdos…</main>;
+  }
 
-  if (!email) return (
-    <main className="welcome">
-      <section className="welcome-story">
-        <div className="welcome-brand-space" aria-hidden="true" />
-        <h1>De la nevera<br />a tu galería.</h1>
-        <p>Guarda los dibujos de tus hijos en un álbum digital</p>
-        <div className="paper-stack" aria-hidden="true"><div className="paper paper-back" /><div className="paper paper-front"><Image src={logo} alt="" sizes="240px" unoptimized priority /></div></div>
-      </section>
-      <section className="welcome-form">
-        <h2>{registering ? "Crea tu cuenta" : "Entra en Recuerdos"}</h2>
-        {invitation && <p className="hint">Entra o crea tu cuenta para aceptar la invitación.</p>}
+  if (!email) {
+    return (
+      <main className="welcome">
+        <section className="welcome-story">
+          <div className="welcome-brand-space" aria-hidden="true" />
+          <h1>De la nevera<br />a tu galería.</h1>
+          <p>Guarda los dibujos de tus hijos en un álbum digital</p>
+          <div className="paper-stack" aria-hidden="true">
+            <div className="paper paper-back" />
+            <div className="paper paper-front"><Image src={logo} alt="" sizes="240px" unoptimized priority /></div>
+          </div>
+        </section>
+
+        <section className="welcome-form">
+          <h2>{registering ? "Crea tu cuenta" : "Entra en Recuerdos"}</h2>
+          {invitation && <p className="hint">Entra o crea tu cuenta para aceptar la invitación.</p>}
           <form noValidate onSubmit={signIn} className="form-grid" onInput={event => {
             const input = event.target as HTMLInputElement;
             if (accessErrors[input.name]) setAccessErrors(current => ({ ...current, [input.name]: accessFieldError(input, registering) }));
@@ -336,140 +426,250 @@ export default function Home() {
               {busy ? "Un momento…" : registering ? "Crear cuenta" : "Entrar"}
             </button>
           </form>
-        <button type="button" className="text-button" disabled={busy} onClick={() => { setRegistering(!registering); setAccessErrors({}); setError(""); }}>{registering ? "Ya tengo cuenta" : "Crear una cuenta"}</button>
-      </section>
-    </main>
-  );
+          <button type="button" className="text-button" disabled={busy} onClick={() => { setRegistering(!registering); setAccessErrors({}); setError(""); }}>
+            {registering ? "Ya tengo cuenta" : "Crear una cuenta"}
+          </button>
+        </section>
+      </main>
+    );
+  }
 
   return (
     <>
-      <header className="main-header"><div className="header-inner">
-        <span className="brand"><Image src={logo} alt="" width={40} height={60} unoptimized priority /><span>Recuerdos</span></span>
-        <nav aria-label="Navegación principal">
-          <button type="button" className={panel === "gallery" ? "current" : ""} disabled={busy} onClick={showGallery}>Galería</button>
-          <button type="button" className={panel === "collections" ? "current" : ""} disabled={busy} onClick={showCollections}>Colecciones</button>
-          <button type="button" className={panel === "profiles" ? "current" : ""} disabled={busy} onClick={() => navigate(false)}>Perfiles</button>
-        </nav>
-        <button className="text-button logout" disabled={busy} onClick={logout}>Cerrar sesión</button>
-      </div></header>
+      <header className="main-header">
+        <div className="header-inner">
+          <Brand disabled={busy} onHome={() => navigate("gallery")} />
+          <nav aria-label="Navegación principal">
+            <button disabled={busy} className={panel === "gallery" ? "current" : ""} onClick={() => navigate("gallery")}><OutlineIcon name="gallery" className="nav-icon" /><span>Galería</span></button>
+            <button disabled={busy} className={panel === "collections" ? "current" : ""} onClick={() => navigate("collections")}><OutlineIcon name="collection" className="nav-icon" /><span>Colecciones</span></button>
+            <button disabled={busy || loading || loadFailed} className="nav-add" onClick={() => navigate(profiles.length ? "upload" : "profile-form")}><span className="nav-add-icon"><OutlineIcon name="plus" /></span><span>Añadir</span></button>
+            <button disabled={busy} className={panel === "profiles" || panel === "profile-form" ? "current" : ""} onClick={() => navigate("profiles")}><OutlineIcon name="profile" className="nav-icon" /><span>Perfiles</span></button>
+          </nav>
+          <details className="account-menu" key={panel} onKeyDown={event => { if (event.key === "Escape") { event.currentTarget.open = false; event.currentTarget.querySelector("summary")?.focus(); } }}>
+            <summary aria-label="Menú de cuenta"><span className="profile-avatar" aria-hidden="true">{(displayName || email || "").trim().slice(0, 1).toLocaleUpperCase("es")}</span><span>Mi cuenta</span></summary>
+            <div className="account-popover"><div className="account-identity"><strong>{displayName || "Mi cuenta"}</strong><span>{email}</span></div><button type="button" disabled={busy} onClick={() => navigate("account")}>Mi cuenta</button><button type="button" disabled={busy} onClick={logout}>Cerrar sesión</button></div>
+          </details>
+        </div>
+      </header>
+
       <main className="workspace">
         {error && <p className="message error" role="alert">{error}</p>}
+        {loadFailed && <button className="button secondary" onClick={() => setLoadVersion(value => value + 1)}>Volver a cargar la galería</button>}
         {notice && <p className="message success" role="status">{notice}</p>}
-        {invitation && !loading && !loadFailed && <section className="invitation-banner" aria-label="Invitación recibida">
-          <p>Tienes una invitación a un perfil infantil.</p>
-          <button type="button" className="button primary" disabled={busy} onClick={acceptInvitation}>Aceptar invitación</button>
-        </section>}
-        {loading && <p role="status">Cargando tu galería…</p>}
-        {loadFailed && <button className="button secondary" onClick={() => { setError(""); setLoadVersion(value => value + 1); }}>Volver a cargar la galería</button>}
-        {!loading && !loadFailed && panel === "gallery" && !collectionView && !selectedArtwork && (
-          <header className="section-heading gallery-heading">
-            <div><h1 id="gallery-title">Nuestra galería</h1><p className="section-intro">Un lugar para volver a sus creaciones.</p></div>
-            <button type="button" className="button primary" disabled={busy} onClick={startUpload}><OutlineIcon name="plus" /> {profiles.length ? "Añadir obra" : "Crear perfil"}</button>
-          </header>
+        {invitation && !loading && (
+          <section className="invitation-banner" aria-label="Invitación recibida">
+            <p>Tienes una invitación a un perfil infantil.</p>
+            <button type="button" className="button primary" disabled={busy} onClick={acceptInvitation}>Aceptar invitación</button>
+          </section>
         )}
-        {!loading && !loadFailed && <div hidden={(panel !== "collections" && panel !== "gallery") || !!selectedArtwork}>
-          <ArtworkCollections artworks={artworks} profiles={profiles}
-            inGallery={panel === "gallery"} visible={(panel === "gallery" || panel === "collections") && !selectedArtwork}
-            view={collectionView} onBusyChange={setBusy}
-            onViewChange={view => {
-              setSelectedArtwork(null);
-              setCollectionView(view);
-              rememberCollection(view, panel === "collections" ? "collections" : "gallery");
-            }}
-            onOpenArtwork={(artwork, _collectionId, artworkIds) => openArtwork(artwork, artworkIds)} />
-        </div>}
-        {!loading && !loadFailed && panel === "gallery" && !collectionView && !selectedArtwork && <section aria-labelledby="gallery-title">
+        {loading && <p role="status">Cargando tu galería…</p>}
 
-          {artworks.length > 0 && <section className="gallery-discovery" aria-label="Buscar y filtrar dibujos">
-            <label className="gallery-search"><span className="sr-only">Buscar dibujos</span><svg width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" aria-hidden="true"><circle cx="10.5" cy="10.5" r="6.5" /><path d="m16 16 4 4" /></svg><input type="search" value={search} onChange={event => setSearch(event.target.value)} placeholder="Buscar dibujos" /></label>
-            <div className="discovery-toolbar">
-              <div className="filter-chips" aria-label="Filtros rápidos">
-                <button className="filter-chip" type="button" aria-pressed={!favoritesOnly && !status} onClick={() => { setFavoritesOnly(false); setStatus(""); }}><OutlineIcon name="gallery" /> Todos</button>
-                <button className="filter-chip" type="button" aria-pressed={favoritesOnly} onClick={() => setFavoritesOnly(!favoritesOnly)}><OutlineIcon name="favorite" /> Favoritos</button>
-                <button className="filter-chip" type="button" aria-pressed={status === "1"} onClick={() => setStatus(status === "1" ? "" : "1")}><OutlineIcon name="archive" /> Guardados</button>
-                <button className="filter-chip" type="button" aria-pressed={status === "2"} onClick={() => setStatus(status === "2" ? "" : "2")}><OutlineIcon name="gift" /> Regalados</button>
-                <button className="filter-chip" type="button" aria-pressed={status === "3"} onClick={() => setStatus(status === "3" ? "" : "3")}><OutlineIcon name="trash" /> Retirados</button>
+        {!loading && !loadFailed && panel === "gallery" && !collectionView && !selected && (
+          <section className="section-heading gallery-heading">
+              <div><h1>Nuestra galería</h1><p className="section-intro">Un lugar para volver a sus creaciones.</p></div>
+              <button className={profiles.length && !pendingUploadCount ? "button primary gallery-add" : "button primary"} disabled={busy} onClick={() => navigate(profiles.length ? "upload" : "profile-form")}>
+                <span aria-hidden="true">＋</span> {pendingUploadCount ? `Continuar subida (${pendingUploadCount})` : profiles.length ? "Añadir obra" : "Crear perfil"}
+              </button>
+            </section>
+        )}
+
+        {!loading && !loadFailed && (
+          <div hidden={(panel !== "collections" && panel !== "gallery") || !!selected}>
+            <ArtworkCollections artworks={artworks} profiles={profiles}
+              inGallery={panel === "gallery"}
+              visible={(panel === "collections" || panel === "gallery") && !selected}
+              view={collectionView} onViewChange={view => { setSelected(null); setCollectionView(view); rememberCollection(view, panel === "collections" ? "collections" : "gallery"); }}
+              onBusyChange={setBusy}
+              onOpenArtwork={(artwork, collectionId, ids) => {
+                const origin = panel === "collections" ? "collections" : "gallery";
+                setPanel("gallery");
+                returnToCollection.current = { id: collectionId, panel: origin };
+                setCollectionView(collectionId);
+                rememberCollection(collectionId, origin, true);
+                openArtwork(artwork, ids);
+              }} />
+          </div>
+        )}
+
+        {!loading && !loadFailed && panel === "gallery" && (
+          <>
+            {!collectionView && artworks.length > 0 && (
+              <section hidden={!!selected} className="gallery-discovery" aria-label="Buscar y filtrar dibujos">
+                <label className="gallery-search"><span className="sr-only">Buscar</span><svg width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" aria-hidden="true"><circle cx="10.5" cy="10.5" r="6.5" /><path d="m16 16 4 4" /></svg><input type="search" aria-label="Buscar" value={search} onChange={event => setSearch(event.target.value)} placeholder="Buscar dibujos" />{search && <button className="search-clear" type="button" aria-label="Borrar búsqueda" onClick={() => setSearch("")}>×</button>}</label>
+                <div className="discovery-toolbar">
+                  <div className="filter-chips" aria-label="Filtros rápidos">
+                    <button className="filter-chip" type="button" aria-pressed={!favoritesOnly && !status} onClick={() => { setFavoritesOnly(false); setStatus(""); }}><OutlineIcon name="gallery" /> Todos</button>
+                    <button className="filter-chip" type="button" aria-pressed={favoritesOnly} onClick={() => setFavoritesOnly(!favoritesOnly)}><OutlineIcon name="favorite" /> Favoritos</button>
+                    <button className="filter-chip" type="button" aria-pressed={status === "1"} onClick={() => setStatus(status === "1" ? "" : "1")}><OutlineIcon name="archive" /> Guardados</button>
+                    <button className="filter-chip" type="button" aria-pressed={status === "2"} onClick={() => setStatus(status === "2" ? "" : "2")}><OutlineIcon name="gift" /> Regalados</button>
+                    <button className="filter-chip" type="button" aria-pressed={status === "3"} onClick={() => setStatus(status === "3" ? "" : "3")}><OutlineIcon name="trash" /> Retirados</button>
+                    <button className="filter-chip" type="button" aria-expanded={filtersOpen} aria-controls="advanced-gallery-filters" onClick={() => setFiltersOpen(!filtersOpen)}><OutlineIcon name="filters" /> Más filtros{ageFrom || ageTo || place ? " · activos" : ""}</button>
+                  </div>
+                  <label><span className="sr-only">Orden de la galería</span><select className="gallery-sort" value={order} onChange={event => setOrder(event.target.value)}><option value="recent">↓ Más recientes</option><option value="oldest">↑ Más antiguos</option></select></label>
+                </div>
+                <div className="profile-filters" aria-label="Filtrar por perfil infantil"><span className="filter-caption">PERFILES</span><button className="filter-chip" type="button" aria-pressed={!child} onClick={() => setChild("")}>Todos los perfiles</button>{profiles.map(profile => <button key={profile.id} className="filter-chip" type="button" aria-pressed={child === profile.id} onClick={() => setChild(child === profile.id ? "" : profile.id)}> {profile.name}</button>)}</div>
+                {filtersOpen && <div className="advanced-filters" id="advanced-gallery-filters">
+                  <fieldset className="age-filter"><legend>Edad al crear el dibujo</legend><label>Desde<input type="number" min="0" max="120" step="1" value={ageFrom} placeholder="0 años" aria-invalid={invalidAgeRange} onChange={event => setAgeFrom(event.target.value)} /></label><label>Hasta<input type="number" min="0" max="120" step="1" value={ageTo} placeholder="Cualquier edad" aria-invalid={invalidAgeRange} onChange={event => setAgeTo(event.target.value)} /></label></fieldset>
+                  <label>Lugar de creación<select value={place} onChange={event => setPlace(event.target.value)}><option value="">Todos los lugares</option>{[...places].sort((a, b) => a[1].localeCompare(b[1], "es")).map(([key, name]) => <option key={key} value={"place:" + key}>{name}</option>)}</select></label>
+                </div>}
+                {invalidAgeRange && <p className="message error" role="alert">Indica edades enteras entre 0 y 120 años. La edad inicial debe ser menor o igual que la final.</p>}
+                <div className="discovery-footer"><span aria-live="polite">{filtered.length} {filtered.length === 1 ? "dibujo" : "dibujos"}</span>{search || child || status || place || ageFrom || ageTo || favoritesOnly ? <button className="text-button" type="button" onClick={() => { setSearch(""); setChild(""); setPlace(""); setStatus(""); setAgeFrom(""); setAgeTo(""); setFavoritesOnly(false); }}>Limpiar filtros</button> : null}</div>
+              </section>
+            )}
+            {selected && (
+              <section ref={detailRegion} className="artwork-detail artwork-viewer" aria-label="Detalle de la obra">
+                <ArtworkViewer key={selected.id} artwork={selected} profile={profileById.get(selected.childProfileId)} artworks={artworks} busy={busy} onBusyChange={setBusy}
+                  closeButton={detailCloseButton} onClose={closeArtwork} fromCollection={!!returnToCollection.current}
+                  onOpen={openArtwork} previous={artworks.find(item => item.id === artworkSequence[artworkSequence.indexOf(selected.id) - 1])}
+                  next={artworks.find(item => item.id === artworkSequence[artworkSequence.indexOf(selected.id) + 1])}
+                  position={Math.max(1, artworkSequence.indexOf(selected.id) + 1)} total={artworkSequence.includes(selected.id) ? artworkSequence.length : 1}
+                  onFavorite={() => toggleFavorite(selected)}
+                  onEdit={() => { setEditingArtwork(selected); setPanel("upload"); setError(""); setNotice(""); }}
+                  onDelete={() => deleteArtwork(selected)}
+                  onLabels={labels => { setArtworks(items => items.map(item => item.id === selected.id ? { ...item, labels } : item)); setSelected(item => item?.id === selected.id ? { ...item, labels } : item); }}
+                  onVoice={hasVoiceNote => { setArtworks(items => items.map(item => item.id === selected.id ? { ...item, hasVoiceNote } : item)); setSelected(item => item?.id === selected.id ? { ...item, hasVoiceNote } : item); }}
+                  onStatus={originalStatus => { const current = selected; void perform(async () => {
+                    const updated = await api<Artwork>(`/artworks/${current.id}`, "PUT", { title: current.title, description: current.description, creationDate: current.creationDate, originalStatus, originalLocation: current.originalLocation, creationPlace: current.creationPlace });
+                    setArtworks(items => items.map(item => item.id === updated.id ? updated : item)); setSelected(updated); setNotice("Estado del original actualizado.");
+                  }, "No se pudo cambiar el estado del original."); }} />
+              </section>
+            )}
+            {!collectionView && (filtered.length > 0 ? (
+              <div className="gallery-months" hidden={!!selected}>
+                {Object.entries(grouped).map(([month, items]) => (
+                  <section key={month} className="gallery-month" aria-label={monthLabel(month)}>
+                    <h2>{monthLabel(month)}</h2>
+                    <ul className="gallery-grid">
+                      {items.map(artwork => (
+                        <li key={artwork.id} className="artwork-card">
+                          <button id={`artwork-${artwork.id}`} className="card-link" disabled={busy} onClick={() => openArtwork(artwork)}>
+                            <img src={artwork.thumbnailUrl ?? artwork.previewUrl ?? artwork.photoUrl} alt="" loading="lazy" decoding="async" />
+                            <div className="card-caption">
+                              <h3>{artwork.title}</h3>
+                              <p className="profile-name">{profileById.get(artwork.childProfileId)?.name} · {dateLabel(artwork.creationDate)}</p>
+                            </div>
+                          </button>
+                          <button type="button" className="favorite-button" aria-pressed={artwork.isFavorite}
+                            aria-label={`Favorito: ${artwork.title}`} disabled={busy} onClick={() => toggleFavorite(artwork)}>
+                            <OutlineIcon name="favorite" />
+                          </button>
+                        </li>
+                      ))}
+                    </ul>
+                  </section>
+                ))}
               </div>
-              <label><span className="sr-only">Orden de la galería</span><select className="gallery-sort" value={order} onChange={event => setOrder(event.target.value)}><option value="recent">Más recientes</option><option value="oldest">Más antiguos</option></select></label>
-            </div>
-            <div className="profile-filters" aria-label="Filtrar por perfil infantil">
-              <span className="filter-caption">PERFILES</span>
-              <button className="filter-chip" type="button" aria-pressed={!child} onClick={() => setChild("")}>Todos los perfiles</button>
-              {profiles.map(profile => <button key={profile.id} className="filter-chip" type="button" aria-pressed={child === profile.id} onClick={() => setChild(child === profile.id ? "" : profile.id)}>{profile.name}</button>)}
-            </div>
-            <div className="discovery-footer"><span aria-live="polite">{filtered.length} {filtered.length === 1 ? "dibujo" : "dibujos"}</span>
-              {(search || child || status || favoritesOnly) && <button className="text-button" type="button" onClick={() => { setSearch(""); setChild(""); setStatus(""); setFavoritesOnly(false); }}>Limpiar filtros</button>}
-            </div>
-          </section>}
-          {filtered.length > 0 ? <ul className="gallery-grid">{filtered.map(artwork => <li key={artwork.id} className="artwork-card">
-            <button type="button" id={`artwork-${artwork.id}`} className="card-link" disabled={busy} onClick={() => openArtwork(artwork)}>
-              <img src={artwork.thumbnailUrl ?? artwork.photoUrl} alt="" loading="lazy" decoding="async" />
-              <div className="card-caption"><h2>{artwork.title}</h2><p>{profileById.get(artwork.childProfileId)?.name} · {dateLabel(artwork.creationDate)}</p></div>
-            </button>
-          </li>)}</ul> : <div className="empty">
-            <h2>{artworks.length ? "No hay obras con esos filtros" : "Tu galería empieza aquí"}</h2>
-            <p>{artworks.length ? "Prueba otra búsqueda o cambia los filtros." : "Aún no hay dibujos guardados."}</p>
-          </div>}
-        </section>}
 
+            ) : (
+              <div hidden={!!selected} className="empty">
+                <h2>{artworks.length ? "No hay obras con esos filtros" : "Tu galería empieza aquí"}</h2>
+                <p>{artworks.length ? "Prueba otra búsqueda o cambia los filtros." : profiles.length ? "Añade la primera creación a tu archivo familiar." : "Crea un perfil infantil para empezar a guardar sus dibujos."}</p>
+              </div>
+            ))}
+          </>
+        )}
 
-        {!loading && !loadFailed && selectedArtwork && (panel === "gallery" || panel === "collections") && <section ref={detailRegion} className="artwork-detail artwork-viewer" aria-label="Detalle de la obra">
-          <ArtworkViewer key={selectedArtwork.id} artwork={selectedArtwork} profile={profileById.get(selectedArtwork.childProfileId)} artworks={artworks}
-            busy={busy} onBusyChange={setBusy} closeButton={detailCloseButton} onClose={closeArtwork} fromCollection={!!collectionView}
-            onOpen={openArtwork} previous={artworks.find(item => item.id === artworkSequence[artworkSequence.indexOf(selectedArtwork.id) - 1])}
-            next={artworks.find(item => item.id === artworkSequence[artworkSequence.indexOf(selectedArtwork.id) + 1])}
-            position={Math.max(1, artworkSequence.indexOf(selectedArtwork.id) + 1)} total={artworkSequence.includes(selectedArtwork.id) ? artworkSequence.length : 1}
-            onFavorite={() => toggleFavorite(selectedArtwork)}
-            onEdit={() => { setEditingArtwork(selectedArtwork); setPanel("upload"); setError(""); setNotice(""); }}
-            onDelete={() => deleteArtwork(selectedArtwork)}
-            onLabels={labels => updateArtwork({ ...selectedArtwork, labels })}
-            onVoice={hasVoiceNote => updateArtwork({ ...selectedArtwork, hasVoiceNote })}
-            onStatus={originalStatus => { const current = selectedArtwork; void perform(async () => {
-              const updated = await api<Artwork>("/artworks/" + current.id, "PUT", { title: current.title, description: current.description, creationDate: current.creationDate, originalStatus, originalLocation: current.originalLocation, creationPlace: current.creationPlace });
-              updateArtwork(updated); setNotice("Estado del original actualizado.");
-            }, "No se pudo cambiar el estado del original."); }} />
-        </section>}
+        {!loading && !loadFailed && panel === "profiles" && (
+          <section className="profiles-page" aria-labelledby="profiles-title">
+            <header className="section-heading profiles-heading">
+              <div>
+                <h1 id="profiles-title">Nuestros pequeños artistas</h1>
+                <p className="section-intro">Personaliza sus perfiles y compártelos con la familia.</p>
+              </div>
+              <button type="button" className="button primary" disabled={busy}
+                onClick={() => navigate("profile-form")}>
+                <OutlineIcon name="plus" /> Añadir perfil
+              </button>
+            </header>
+            {profiles.length === 0 && <p className="hint">Aún no hay perfiles infantiles.</p>}
+            {profiles.length > 0 && (
+              <ul className="profile-list">{profiles.map(profile => (
+                <li key={profile.id}>
+                  <span className="profile-name">{profile.name}{!profile.canManage && <small className="hint"> · Compartido contigo</small>}</span>
+                  {profile.canManage && <div className="actions">
+                    <button className="text-button" disabled={busy} onClick={() => { navigate("profile-form"); setEditing(profile); }}>Editar</button>
+                    <button className="text-button" disabled={busy} onClick={() => { setEditing(null); setSharing(profile); setConfirmProfileDelete(null); }}>Compartir</button>
+                    <button className="text-button" disabled={busy} onClick={() => { setEditing(null); setSharing(null); setConfirmProfileDelete(profile); }}>Eliminar</button>
+                  </div>}
+                </li>
+              ))}</ul>
+            )}
+            {confirmProfileDelete && <section className="collection-confirm" aria-label="Eliminar perfil infantil">
+              <h2>Eliminar el perfil de {confirmProfileDelete.name}</h2>
+              {artworks.some(artwork => artwork.childProfileId === confirmProfileDelete.id) ? <>
+                <p>Este perfil tiene obras guardadas. Para eliminarlo, elimina primero sus obras desde la galería.</p>
+                <button className="text-button" disabled={busy} onClick={() => {
+                  const id = confirmProfileDelete.id;
+                  navigate("gallery"); setSearch(""); setChild(id); setPlace(""); setStatus(""); setAgeFrom(""); setAgeTo(""); setFavoritesOnly(false);
+                }}>Ver sus obras</button>
+              </> : <>
+                <p>¿Quieres eliminar este perfil? Se retirarán también sus invitaciones y los accesos de sus familiares.</p>
+                <button className="text-button" disabled={busy} onClick={() => deleteProfile(confirmProfileDelete)}>Sí, eliminar perfil</button>
+              </>}
+              <button className="text-button" disabled={busy} onClick={() => setConfirmProfileDelete(null)}>Cancelar</button>
+            </section>}
+            {sharing && <ProfileSharing key={sharing.id} profile={sharing} />}
+          </section>
+        )}
 
-        {!loading && !loadFailed && panel === "upload" && editingArtwork && profileById.get(editingArtwork.childProfileId) && <ArtworkEditor key={editingArtwork.id}
-          artwork={editingArtwork} profile={profileById.get(editingArtwork.childProfileId)!} onBusyChange={setBusy}
-          onCancel={() => { setEditingArtwork(null); setPanel(collectionView ? (new URLSearchParams(window.location.search).get("section") === "collections" ? "collections" : "gallery") : "gallery"); }}
-          onSaved={updated => { updateArtwork(updated); setEditingArtwork(null); setPanel(collectionView ? (new URLSearchParams(window.location.search).get("section") === "collections" ? "collections" : "gallery") : "gallery"); setNotice("Obra actualizada."); }} />}
-        {!loading && !loadFailed && uploadVisited && <div hidden={panel !== "upload" || !!editingArtwork}>
-          {panel !== "upload" && pendingUploadCount > 0 && <span className="sr-only">Hay fotografías pendientes de guardar.</span>}
-          <ArtworkUpload profiles={profiles} onPendingChange={setPendingUploadCount} onBusyChange={setBusy}
-            onSessionExpired={() => { setEmail(null); setProfiles([]); setArtworks([]); setError("La sesión ha terminado. Vuelve a entrar."); }}
-            onSaved={artwork => setArtworks(items => [...items.filter(item => item.id !== artwork.id), artwork])}
-            onDone={count => { setUploadVisited(false); setPendingUploadCount(0); showGallery(); if (count) setNotice(count === 1 ? "Obra guardada." : count + " obras guardadas."); }} />
-        </div>}
-        {!loading && !loadFailed && panel === "profiles" && !formOpen && <section className="profiles-page" aria-labelledby="profiles-title">
-          <header className="section-heading profiles-heading">
-            <h1 id="profiles-title">Nuestros pequeños artistas</h1>
-            <button type="button" className="button primary" disabled={busy} onClick={() => navigate(true)}>Añadir perfil</button>
-          </header>
-          {profiles.length === 0 && <p className="hint">Aún no hay perfiles infantiles.</p>}
-          <ul className="profile-list">{profiles.map(profile => <li key={profile.id}>
-            <span>{profile.name}{!profile.canManage && <small className="hint"> · Compartido contigo</small>}</span>
-            {profile.canManage && <div className="actions">
-              <button className="text-button" disabled={busy} onClick={() => navigate(true, profile)}>Editar</button>
-              <button className="text-button" disabled={busy} onClick={() => { setSharing(profile); setConfirmProfileDelete(null); }}>Compartir</button>
-              <button className="text-button" disabled={busy} onClick={() => { setSharing(null); setConfirmProfileDelete(profile); }}>Eliminar</button>
-            </div>}
-          </li>)}</ul>
-          {confirmProfileDelete && <section className="collection-confirm" aria-label="Eliminar perfil infantil">
-            <h2>Eliminar el perfil de {confirmProfileDelete.name}</h2>
-            <p>¿Quieres eliminar este perfil? Si tiene obras guardadas, tendrás que eliminarlas primero.</p>
-            <div className="actions"><button className="text-button" disabled={busy} onClick={() => deleteProfile(confirmProfileDelete)}>Sí, eliminar perfil</button><button className="text-button" disabled={busy} onClick={() => setConfirmProfileDelete(null)}>Cancelar</button></div>
-          </section>}
-          {sharing && <ProfileSharing key={sharing.id} profile={sharing} />}
-        </section>}
-        {!loading && !loadFailed && panel === "profiles" && formOpen && <section aria-labelledby="profile-form-title">
-          <header className="section-heading profiles-heading"><h1 id="profile-form-title" ref={profileFormHeading} tabIndex={-1}>{editing ? `Editar perfil de ${editing.name}` : "Añadir perfil"}</h1></header>
-          <ValidatedForm key={editing?.id ?? "new"} onSubmit={saveProfile} className="form-grid creation-content">
-            <Field>Nombre<input name="name" maxLength={100} defaultValue={editing?.name} required /></Field>
-            <DateField label="Fecha de nacimiento" name="birthDate" defaultValue={editing?.birthDate} required />
-            <div className="actions"><button className="button primary" disabled={busy}>Guardar perfil</button><button type="button" className="button secondary" disabled={busy} onClick={() => navigate(false)}>Cancelar</button></div>
-          </ValidatedForm>
-        </section>}
+        {!loading && !loadFailed && panel === "profile-form" && (
+          <section aria-labelledby="profile-form-title">
+            <header className="section-heading profiles-heading">
+              <h1 id="profile-form-title" ref={profileFormHeading} tabIndex={-1}>{editing ? `Editar perfil de ${editing.name}` : "Añadir perfil"}</h1>
+            </header>
+            <div className="creation-content">
+              <ValidatedForm key={`profile-form-${editing?.id ?? "new"}`} onSubmit={saveProfile} className="form-grid">
+                <Field>Nombre<input name="name" maxLength={100} defaultValue={editing?.name} required /></Field>
+                <DateField label="Fecha de nacimiento" name="birthDate" defaultValue={editing?.birthDate} required />
+                <Actions busy={busy} cancel={() => navigate("profiles")}>Guardar perfil</Actions>
+              </ValidatedForm>
+            </div>
+          </section>
+        )}
+
+        {!loading && !loadFailed && panel === "account" && (
+          <section className="editor account-page">
+            <h1>Mi cuenta</h1>
+            <p className="hint">{email}</p>
+            <div className="account-blocks"><section className="account-block"><h2>Datos personales</h2>
+            <ValidatedForm key={displayName} onSubmit={saveAccount} className="form-grid">
+              <Field>Nombre visible<input name="displayName" autoComplete="name" maxLength={100} defaultValue={displayName} /></Field>
+              <Actions busy={busy} cancel={() => navigate("gallery")}>Guardar perfil adulto</Actions>
+            </ValidatedForm>
+            </section><section className="account-block">
+            <h2>Cambiar contraseña</h2>
+            <ValidatedForm onSubmit={changePassword} className="form-grid">
+              <Field>Contraseña actual<input name="currentPassword" type="password" autoComplete="current-password" maxLength={128} required /></Field>
+              <Field>Nueva contraseña<input name="newPassword" type="password" autoComplete="new-password" minLength={12} maxLength={128} required /></Field>
+              <Field>Repetir nueva contraseña<input name="confirmPassword" type="password" autoComplete="new-password" minLength={12} maxLength={128} required /></Field>
+              <p className="hint">Al menos 12 caracteres, con mayúscula, minúscula, número y símbolo.</p>
+              <div><button className="button primary" disabled={busy}>Cambiar contraseña</button></div>
+            </ValidatedForm></section></div>
+          </section>
+        )}
+
+        {uploadVisited && (
+          <div hidden={loading || loadFailed || panel !== "upload" || !!editingArtwork}>
+            <ArtworkUpload profiles={profiles} onPendingChange={setPendingUploadCount} onSaved={artwork => {
+              setArtworks(items => [...items.filter(item => item.id !== artwork.id), artwork]
+                .sort((a, b) => b.creationDate.localeCompare(a.creationDate)));
+            }} onDone={count => {
+              setUploadVisited(false); setPendingUploadCount(0);
+              setSearch(""); setChild(""); setPlace(""); setStatus(""); setAgeFrom(""); setAgeTo(""); setFavoritesOnly(false);
+              navigate("gallery");
+              if (count) setNotice(count === 1 ? "Obra guardada en tu galería." : `${count} obras guardadas en tu galería.`);
+            }} onBusyChange={setBusy} onSessionExpired={() => setEmail(null)} />
+          </div>
+        )}
+
+        {!loading && !loadFailed && panel === "upload" && editingArtwork && profileById.has(editingArtwork.childProfileId) && (
+          <ArtworkEditor key={editingArtwork.id} artwork={editingArtwork} profile={profileById.get(editingArtwork.childProfileId)!} onBusyChange={setBusy}
+            onCancel={() => { setEditingArtwork(null); setPanel("gallery"); openArtwork(editingArtwork); setError(""); }}
+            onSaved={artwork => {
+              setArtworks(items => items.map(item => item.id === artwork.id ? artwork : item));
+              setEditingArtwork(null); setPanel("gallery"); openArtwork(artwork); setNotice("Obra actualizada.");
+            }} />
+        )}
       </main>
     </>
   );
@@ -485,6 +685,19 @@ function accessFieldError(input: HTMLInputElement, registering: boolean) {
   }
   return "";
 }
-function normalizeSearch(value: string) {
-  return value.toLocaleLowerCase("es").normalize("NFD").replace(/\p{M}/gu, "");
+
+function Brand({ disabled = false, onHome }: { disabled?: boolean; onHome?: () => void }) {
+  return <a className="brand" href="/" aria-label="Recuerdos, ir al inicio" aria-disabled={disabled} tabIndex={disabled ? -1 : undefined} onClick={event => {
+    if (disabled) { event.preventDefault(); return; }
+    if (onHome && !event.ctrlKey && !event.metaKey && !event.shiftKey && !event.altKey && event.button === 0) { event.preventDefault(); onHome(); }
+  }}><Image src={logo} alt="" width={40} height={60} unoptimized /><span>Recuerdos</span></a>;
+}
+
+function Actions({ children, busy, cancel }: { children: ReactNode; busy: boolean; cancel: () => void }) {
+  return (
+    <div className="actions">
+      <button className="button primary" type="submit" disabled={busy}>{busy ? "Guardando…" : children}</button>
+      <button className="button secondary" type="button" disabled={busy} onClick={cancel}>Cancelar</button>
+    </div>
+  );
 }

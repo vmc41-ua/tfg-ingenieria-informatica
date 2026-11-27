@@ -85,6 +85,26 @@ public sealed class AccountsController(
         return new SessionDetails(account.Email, account.DisplayName);
     }
 
+    [Authorize]
+    [HttpPut("password")]
+    public async Task<IActionResult> ChangePasswordAsync(PasswordInput request)
+    {
+        FamilyAccount? account = await accounts.GetUserAsync(User);
+        if (account is null)
+        {
+            return Unauthorized();
+        }
+
+        IdentityResult result = await accounts.ChangePasswordAsync(account, request.CurrentPassword, request.NewPassword);
+        if (!result.Succeeded)
+        {
+            return IdentityProblem(result);
+        }
+
+        await signInManager.RefreshSignInAsync(account);
+        return NoContent();
+    }
+
     private ActionResult IdentityProblem(IdentityResult result)
     {
         foreach (IdentityError? error in result.Errors.DistinctBy(error => error.Description))
@@ -96,6 +116,10 @@ public sealed class AccountsController(
     }
 
     public sealed record ProfileInput([StringLength(FamilyAccount.DisplayNameMaxLength, ErrorMessage = "El nombre visible no puede superar los 100 caracteres.")] string? DisplayName);
+
+    public sealed record PasswordInput(
+        [Required(ErrorMessage = "Introduce la contraseña actual."), StringLength(128, ErrorMessage = "La contraseña actual no puede superar los 128 caracteres.")] string CurrentPassword,
+        [Required(ErrorMessage = "Introduce la nueva contraseña."), StringLength(128, ErrorMessage = "La nueva contraseña no puede superar los 128 caracteres.")] string NewPassword);
 
     public sealed record SessionDetails(string Email, string? DisplayName);
 }
