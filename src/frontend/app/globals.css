@@ -292,6 +292,7 @@ textarea { resize: vertical; }
 .upload-page-heading { margin-bottom: 0; }
 .creation-content { max-width: 38rem; }
 .section-heading h1 { overflow-wrap: anywhere; }
+.new-profile-appearance { margin: 0; overflow-wrap: anywhere; }
 .upload-draft { margin: 0; min-width: 0; border: 1px solid var(--line); border-radius: 1rem; padding: 1rem; display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 2fr); align-items: start; gap: 1.25rem; }
 .upload-draft legend { padding: 0 .4rem; overflow-wrap: anywhere; font-weight: 650; }
 .upload-preview { width: 100%; max-height: 22rem; object-fit: contain; border-radius: .5rem; background: var(--white); }
@@ -583,8 +584,19 @@ input[aria-invalid="true"], select[aria-invalid="true"], textarea[aria-invalid="
 @media (max-width:760px) { .account-blocks { grid-template-columns: minmax(0,1fr); } }
 
 .profile-avatar { display: inline-flex; flex: 0 0 auto; align-items: center; justify-content: center; overflow: hidden; width: 2rem; height: 2rem; border-radius: 50%; color: #503767; background: #e9def5; font: 600 .85rem var(--body); }
+.profile-avatar img { width: 100%; height: 100%; object-fit: cover; }
+.profile-avatar svg { width: 70%; height: 70%; }
+.avatar-peach { background: #f9d9c9; }.avatar-sky { background: #d6e8f6; }.avatar-mint { background: #d8ebdf; }.avatar-rose { background: #f2dce7; }.avatar-sand { background: #eee3c5; }
 .profile-name { display: flex; align-items: center; gap: .5rem; flex-wrap: wrap; }
 .profile-name .profile-avatar { width: 1.6rem; height: 1.6rem; }
+.profile-appearance { display: grid; justify-items: start; gap: .8rem; padding: 1.2rem; margin-block: 1rem; border: 1px solid var(--line); border-radius: .9rem; background: #fcfaff; }
+.profile-appearance > .profile-avatar { width: 5rem; height: 5rem; font-size: 1.7rem; }
+.profile-appearance fieldset { border: 0; padding: 0; margin: 0; min-width: 0; }
+.avatar-options { display: flex; flex-wrap: wrap; gap: .5rem; margin-top: .5rem; }
+.avatar-options button { background: white; border: 2px solid transparent; border-radius: .7rem; padding: .3rem; min-width: 2.8rem; min-height: 2.8rem; }
+.avatar-options button[aria-pressed="true"] { border-color: #7553a3; }
+.portrait-upload { color: #65458a; }
+.portrait-upload input { width: 100%; max-width: 24rem; }
 
 .collection-cards { display: grid; grid-template-columns: repeat(auto-fill,minmax(min(100%,14rem),1fr)); gap: 1rem; margin-block: 1.5rem; }
 .collection-card { min-width: 0; padding: 0; overflow: hidden; border: 1px solid var(--line); border-radius: 1rem; background: white; text-align: left; color: var(--ink); }
@@ -600,9 +612,11 @@ input[aria-invalid="true"], select[aria-invalid="true"], textarea[aria-invalid="
 .collection-empty { padding-block: 1.5rem; }
 @media (max-width:480px) { .collection-works li { flex-wrap: wrap; }.collection-works label { flex: 1 1 100%; } }
 
-.audio-upload { position: relative; display: inline-flex; justify-self: start; cursor: pointer; }
-.audio-upload:focus-within > span { outline: 2px solid #7553a3; outline-offset: 3px; }
-.audio-upload input { position: absolute; width: 1px; height: 1px; min-height: 0; padding: 0; border: 0; overflow: hidden; clip-path: inset(50%); }
+.portrait-upload, .audio-upload { position: relative; display: inline-flex; justify-self: start; cursor: pointer; }
+.portrait-upload-label { display: inline-flex; padding: .65rem 1rem; border: 1px solid #d8cce5; border-radius: .75rem; background: white; color: #65458a; }
+.portrait-upload:hover .portrait-upload-label { background: #f1ebf8; }
+.portrait-upload:focus-within .portrait-upload-label, .audio-upload:focus-within > span { outline: 2px solid #7553a3; outline-offset: 3px; }
+.portrait-upload input, .audio-upload input { position: absolute; width: 1px; height: 1px; min-height: 0; padding: 0; border: 0; overflow: hidden; clip-path: inset(50%); }
 
 .workspace .calendar-day:hover, .workspace .calendar-heading select, .workspace .date-trigger:hover, .workspace .annotation-list li, .workspace .success, .workspace .invitation-banner { background: #f0e9f8; }
 .workspace .favorite-button { color: #65458a; }
@@ -615,6 +629,7 @@ input[aria-invalid="true"], select[aria-invalid="true"], textarea[aria-invalid="
 .audio-upload:hover:not(:has(input:disabled)) > span { border-color: var(--accent); }
 .account-page > .hint { overflow-wrap: anywhere; }
 .account-blocks { align-items: start; }
+.account-block > .profile-appearance { margin: 0 0 1rem; padding: 0 0 1rem; border: 0; border-bottom: 1px solid var(--line); border-radius: 0; background: transparent; }
 .artwork-detail-actions { margin-top: 1rem; align-items: center; }
 .artwork-detail-actions a { display: inline-flex; align-items: center; }
 .collection-tools { display: grid; gap: .75rem; margin-block: 1rem; }

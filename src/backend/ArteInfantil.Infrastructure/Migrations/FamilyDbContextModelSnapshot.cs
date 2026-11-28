@@ -209,8 +209,22 @@ namespace ArteInfantil.Infrastructure.Migrations
                         .ValueGeneratedOnAdd()
                         .HasColumnType("uniqueidentifier");
 
+                    b.Property<string>("Avatar")
+                        .IsRequired()
+                        .ValueGeneratedOnAdd()
+                        .HasMaxLength(20)
+                        .HasColumnType("nvarchar(20)")
+                        .HasDefaultValue("initials");
+
                     b.Property<DateOnly>("BirthDate")
                         .HasColumnType("date");
+
+                    b.Property<string>("Color")
+                        .IsRequired()
+                        .ValueGeneratedOnAdd()
+                        .HasMaxLength(20)
+                        .HasColumnType("nvarchar(20)")
+                        .HasDefaultValue("lavender");
 
                     b.Property<string>("Name")
                         .IsRequired()
@@ -218,6 +232,9 @@ namespace ArteInfantil.Infrastructure.Migrations
                         .HasColumnType("nvarchar(100)");
 
                     b.Property<Guid>("OwnerId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<Guid?>("PhotoVersion")
                         .HasColumnType("uniqueidentifier");
 
                     b.HasKey("Id");
@@ -265,6 +282,44 @@ namespace ArteInfantil.Infrastructure.Migrations
                         {
                             t.HasCheckConstraint("CK_ImageAnnotations_Bounds", "[X] >= 0 AND [Y] >= 0 AND [Width] > 0 AND [Height] > 0 AND [X] + [Width] <= 1 AND [Y] + [Height] <= 1");
                         });
+                });
+
+            modelBuilder.Entity("ArteInfantil.Infrastructure.AccountPortrait", b =>
+                {
+                    b.Property<Guid>("AccountId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<byte[]>("Content")
+                        .IsRequired()
+                        .HasColumnType("varbinary(max)");
+
+                    b.Property<string>("MediaType")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("nvarchar(20)");
+
+                    b.HasKey("AccountId");
+
+                    b.ToTable("AccountPortraits");
+                });
+
+            modelBuilder.Entity("ArteInfantil.Infrastructure.ChildPortrait", b =>
+                {
+                    b.Property<Guid>("ProfileId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<byte[]>("Content")
+                        .IsRequired()
+                        .HasColumnType("varbinary(max)");
+
+                    b.Property<string>("MediaType")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("nvarchar(20)");
+
+                    b.HasKey("ProfileId");
+
+                    b.ToTable("ChildPortraits");
                 });
 
             modelBuilder.Entity("ArteInfantil.Infrastructure.ChildProfileAccess", b =>
@@ -366,6 +421,9 @@ namespace ArteInfantil.Infrastructure.Migrations
 
                     b.Property<bool>("PhoneNumberConfirmed")
                         .HasColumnType("bit");
+
+                    b.Property<Guid?>("PhotoVersion")
+                        .HasColumnType("uniqueidentifier");
 
                     b.Property<string>("SecurityStamp")
                         .HasColumnType("nvarchar(max)");
@@ -545,6 +603,24 @@ namespace ArteInfantil.Infrastructure.Migrations
                     b.HasOne("ArteInfantil.Domain.ArtworkPhoto", null)
                         .WithMany()
                         .HasForeignKey("PhotoId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+                });
+
+            modelBuilder.Entity("ArteInfantil.Infrastructure.AccountPortrait", b =>
+                {
+                    b.HasOne("ArteInfantil.Infrastructure.FamilyAccount", null)
+                        .WithOne()
+                        .HasForeignKey("ArteInfantil.Infrastructure.AccountPortrait", "AccountId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+                });
+
+            modelBuilder.Entity("ArteInfantil.Infrastructure.ChildPortrait", b =>
+                {
+                    b.HasOne("ArteInfantil.Domain.ChildProfile", null)
+                        .WithOne()
+                        .HasForeignKey("ArteInfantil.Infrastructure.ChildPortrait", "ProfileId")
                         .OnDelete(DeleteBehavior.Cascade)
                         .IsRequired();
                 });

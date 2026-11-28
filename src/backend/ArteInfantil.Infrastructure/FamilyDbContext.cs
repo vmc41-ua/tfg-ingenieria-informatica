@@ -7,6 +7,9 @@ namespace ArteInfantil.Infrastructure;
 public sealed class FamilyDbContext(DbContextOptions<FamilyDbContext> options)
     : IdentityUserContext<FamilyAccount, Guid>(options)
 {
+    public DbSet<AccountPortrait> AccountPortraits => Set<AccountPortrait>();
+    public DbSet<ChildPortrait> ChildPortraits => Set<ChildPortrait>();
+
     public DbSet<ChildProfile> ChildProfiles => Set<ChildProfile>();
 
     public DbSet<Artwork> Artworks => Set<Artwork>();
@@ -31,6 +34,22 @@ public sealed class FamilyDbContext(DbContextOptions<FamilyDbContext> options)
     protected override void OnModelCreating(ModelBuilder builder)
     {
         base.OnModelCreating(builder);
+        builder.Entity<AccountPortrait>(photos =>
+        {
+            photos.HasKey(photo => photo.AccountId);
+            photos.Property(photo => photo.Content).HasColumnType("varbinary(max)");
+            photos.Property(photo => photo.MediaType).HasMaxLength(20);
+            photos.HasOne<FamilyAccount>().WithOne().HasForeignKey<AccountPortrait>(photo => photo.AccountId).OnDelete(DeleteBehavior.Cascade);
+        });
+        builder.Entity<ChildPortrait>(photos =>
+        {
+            photos.HasKey(photo => photo.ProfileId);
+            photos.Property(photo => photo.Content).HasColumnType("varbinary(max)");
+            photos.Property(photo => photo.MediaType).HasMaxLength(20);
+            photos.HasOne<ChildProfile>().WithOne().HasForeignKey<ChildPortrait>(photo => photo.ProfileId).OnDelete(DeleteBehavior.Cascade);
+        });
+
+
 
         builder.Entity<FamilyAccount>()
             .Property(account => account.DisplayName)
@@ -38,6 +57,8 @@ public sealed class FamilyDbContext(DbContextOptions<FamilyDbContext> options)
 
         builder.Entity<ChildProfile>(profiles =>
         {
+            profiles.Property(profile => profile.Avatar).HasMaxLength(20).HasDefaultValue("initials");
+            profiles.Property(profile => profile.Color).HasMaxLength(20).HasDefaultValue("lavender");
             profiles.Property(profile => profile.Name).HasMaxLength(100).IsRequired();
             profiles.HasOne<FamilyAccount>()
                 .WithMany()

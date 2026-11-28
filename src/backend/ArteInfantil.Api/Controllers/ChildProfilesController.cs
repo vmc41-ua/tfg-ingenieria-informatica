@@ -1,115 +1,174 @@
-﻿using System.ComponentModel.DataAnnotations;
-using System.Security.Claims;
-using ArteInfantil.Application;
+﻿using ArteInfantil.Application;
 using ArteInfantil.Domain;
+using ArteInfantil.Infrastructure;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
+using System.ComponentModel.DataAnnotations;
+using System.Security.Claims;
 
-namespace ArteInfantil.Api.Controllers;
-
-[ApiController]
-[Authorize]
-[Route("api/child-profiles")]
-public sealed class ChildProfilesController(
-    IChildProfileRepository profiles,
-    TimeProvider clock) : ControllerBase
+namespace ArteInfantil.Api.Controllers
 {
-    private Guid OwnerId => Guid.Parse(User.FindFirstValue(ClaimTypes.NameIdentifier)!);
-
-    [HttpGet]
-    public async Task<ActionResult<IReadOnlyList<ProfileDetails>>> List(CancellationToken cancellationToken)
+    [ApiController]
+    [Authorize]
+    [Route("api/child-profiles")]
+    public sealed class ChildProfilesController(
+        IChildProfileRepository profiles,
+        FamilyDbContext database,
+        TimeProvider clock) : ControllerBase
     {
-        var results = await profiles.ListAsync(OwnerId, cancellationToken);
-        return results.Select(profile => ProfileDetails.From(profile, OwnerId)).ToArray();
-    }
+        private Guid OwnerId => Guid.Parse(User.FindFirstValue(ClaimTypes.NameIdentifier)!);
 
-    [HttpGet("{id:guid}")]
-    public async Task<ActionResult<ProfileDetails>> Get(Guid id, CancellationToken cancellationToken)
-    {
-        var profile = await profiles.FindAccessibleAsync(OwnerId, id, cancellationToken);
-        return profile is null ? NotFound() : ProfileDetails.From(profile, OwnerId);
-    }
-
-    [HttpPost]
-    public async Task<ActionResult<ProfileDetails>> Create(ProfileInput request, CancellationToken cancellationToken)
-    {
-        if (!IsValidBirthDate(request.BirthDate))
+        [HttpGet]
+        public async Task<ActionResult<IReadOnlyList<ProfileDetails>>> ListAsync(CancellationToken cancellationToken)
         {
-            return ValidationProblem(ModelState);
+            IReadOnlyList<ChildProfile> results = await profiles.ListAsync(OwnerId, cancellationToken);
+            return results.Select(profile => ProfileDetails.From(profile, OwnerId)).ToArray();
         }
 
-        var profile = new ChildProfile(OwnerId, request.Name.Trim(), request.BirthDate!.Value);
-        profiles.Add(profile);
-        await profiles.SaveChangesAsync(cancellationToken);
-
-        return CreatedAtAction(nameof(Get), new { id = profile.Id }, ProfileDetails.From(profile, OwnerId));
-    }
-
-    [HttpPut("{id:guid}")]
-    public async Task<IActionResult> Update(Guid id, ProfileInput request, CancellationToken cancellationToken)
-    {
-        if (!IsValidBirthDate(request.BirthDate))
+        [HttpGet("{id:guid}")]
+        public async Task<ActionResult<ProfileDetails>> GetAsync(Guid id, CancellationToken cancellationToken)
         {
-            return ValidationProblem(ModelState);
+            ChildProfile? profile = await profiles.FindAccessibleAsync(OwnerId, id, cancellationToken);
+            return profile is null ? NotFound() : ProfileDetails.From(profile, OwnerId);
         }
 
-        try
+        [HttpPost]
+        [Consumes("application/json")]
+        public async Task<ActionResult<ProfileDetails>> CreateAsync(ProfileInput request, CancellationToken cancellationToken)
         {
-            ProfileChangeResult result = await profiles.UpdateAsync(OwnerId, id, request.Name.Trim(), request.BirthDate!.Value, cancellationToken);
-            if (result == ProfileChangeResult.NotFound)
+            if (!IsValidBirthDate(request.BirthDate))
             {
-                return NotFound();
-            }
-
-            if (result == ProfileChangeResult.BirthDateAfterArtwork)
-            {
-                ModelState.AddModelError(nameof(request.BirthDate), "La fecha de nacimiento no puede ser posterior a una de las obras guardadas. Revisa primero sus fechas.");
                 return ValidationProblem(ModelState);
             }
-            return NoContent();
-        }
-        catch (TimeoutException) { return Problem(statusCode: 409, title: "Otro cambio del perfil sigue en curso. Inténtalo de nuevo."); }
-    }
 
-    [HttpDelete("{id:guid}")]
-    public async Task<IActionResult> Delete(Guid id, CancellationToken cancellationToken)
-    {
-        try
+            return await SaveNewProfileAsync(new ChildProfile(OwnerId, request.Name.Trim(), request.BirthDate!.Value), cancellationToken);
+        }
+
+        [HttpPost]
+        [Consumes("multipart/form-data")]
+        [RequestSizeLimit(2 * 1024 * 1024 + 65536)]
+        public async Task<ActionResult<ProfileDetails>> CreateWithAppearanceAsync([FromForm] ProfileCreationForm request, CancellationToken cancellationToken)
         {
-            ProfileChangeResult result = await profiles.DeleteEmptyAsync(OwnerId, id, cancellationToken);
-            if (result == ProfileChangeResult.NotFound)
+            if (!IsValidBirthDate(request.BirthDate))
             {
-                return NotFound();
+                return ValidationProblem(ModelState);
             }
 
-            if (result == ProfileChangeResult.ContainsArtworks)
+            ChildProfile profile = new(OwnerId, request.Name.Trim(), request.BirthDate!.Value);
+            try
             {
-                return Problem(statusCode: 409, title: "El perfil tiene obras guardadas. Elimina sus obras antes de borrar el perfil.");
+                profile.SetAppearance(request.Avatar, request.Color);
+            }
+            catch (ArgumentException)
+            {
+                ModelState.AddModelError(nameof(request.Avatar), "Elige un avatar y un color de la lista.");
+                return ValidationProblem(ModelState);
             }
 
-            return NoContent();
-        }
-        catch (TimeoutException) { return Problem(statusCode: 409, title: "Otro cambio del perfil sigue en curso. Inténtalo de nuevo."); }
-    }
+            if (request.Photo is not null)
+            {
+                (byte[] Content, string MediaType)? portrait = await PhotoPreviewRenderer.NormalizePortraitAsync(request.Photo, cancellationToken);
+                if (portrait is null)
+                {
+                    ModelState.AddModelError(nameof(request.Photo), "Elige una fotografía JPEG o PNG de hasta 2 MiB y 16 megapíxeles.");
+                    return ValidationProblem(ModelState);
+                }
 
-    private bool IsValidBirthDate(DateOnly? birthDate)
-    {
-        if (birthDate.HasValue && birthDate.Value <= DateOnly.FromDateTime(clock.GetUtcNow().UtcDateTime))
+                profile.SetPhoto(Guid.NewGuid());
+                database.ChildPortraits.Add(new ChildPortrait
+                {
+                    ProfileId = profile.Id,
+                    Content = portrait.Value.Content,
+                    MediaType = portrait.Value.MediaType,
+                });
+            }
+
+            return await SaveNewProfileAsync(profile, cancellationToken);
+        }
+
+        private async Task<ActionResult<ProfileDetails>> SaveNewProfileAsync(ChildProfile profile, CancellationToken cancellationToken)
         {
-            return true;
+            profiles.Add(profile);
+            await profiles.SaveChangesAsync(cancellationToken);
+
+            return CreatedAtAction(nameof(GetAsync), new { id = profile.Id }, ProfileDetails.From(profile, OwnerId));
         }
 
-        ModelState.AddModelError(nameof(ProfileInput.BirthDate), "La fecha de nacimiento debe ser válida y no puede ser futura.");
-        return false;
-    }
+        [HttpPut("{id:guid}")]
+        public async Task<IActionResult> UpdateAsync(Guid id, ProfileInput request, CancellationToken cancellationToken)
+        {
+            if (!IsValidBirthDate(request.BirthDate))
+            {
+                return ValidationProblem(ModelState);
+            }
 
-    public sealed record ProfileInput(
-        [Required, StringLength(100)] string Name,
-        [Required] DateOnly? BirthDate);
+            try
+            {
+                ProfileChangeResult result = await profiles.UpdateAsync(OwnerId, id, request.Name.Trim(), request.BirthDate!.Value, cancellationToken);
+                if (result == ProfileChangeResult.NotFound)
+                {
+                    return NotFound();
+                }
 
-    public sealed record ProfileDetails(Guid Id, string Name, DateOnly BirthDate, bool CanManage)
-    {
-        public static ProfileDetails From(ChildProfile profile, Guid accountId) =>
-            new(profile.Id, profile.Name, profile.BirthDate, profile.OwnerId == accountId);
+                if (result == ProfileChangeResult.BirthDateAfterArtwork)
+                {
+                    ModelState.AddModelError(nameof(request.BirthDate), "La fecha de nacimiento no puede ser posterior a una de las obras guardadas. Revisa primero sus fechas.");
+                    return ValidationProblem(ModelState);
+                }
+                return NoContent();
+            }
+            catch (TimeoutException) { return Problem(statusCode: 409, title: "Otro cambio del perfil sigue en curso. Inténtalo de nuevo."); }
+        }
+
+        [HttpDelete("{id:guid}")]
+        public async Task<IActionResult> DeleteAsync(Guid id, CancellationToken cancellationToken)
+        {
+            try
+            {
+                ProfileChangeResult result = await profiles.DeleteEmptyAsync(OwnerId, id, cancellationToken);
+                if (result == ProfileChangeResult.NotFound)
+                {
+                    return NotFound();
+                }
+
+                if (result == ProfileChangeResult.ContainsArtworks)
+                {
+                    return Problem(statusCode: 409, title: "El perfil tiene obras guardadas. Elimina sus obras antes de borrar el perfil.");
+                }
+
+                return NoContent();
+            }
+            catch (TimeoutException) { return Problem(statusCode: 409, title: "Otro cambio del perfil sigue en curso. Inténtalo de nuevo."); }
+        }
+
+        private bool IsValidBirthDate(DateOnly? birthDate)
+        {
+            if (birthDate.HasValue && birthDate.Value <= DateOnly.FromDateTime(clock.GetUtcNow().UtcDateTime))
+            {
+                return true;
+            }
+
+            ModelState.AddModelError(nameof(ProfileInput.BirthDate), "La fecha de nacimiento debe ser válida y no puede ser futura.");
+            return false;
+        }
+
+        public sealed record ProfileInput(
+            [Required, StringLength(100)] string Name,
+            [Required] DateOnly? BirthDate);
+
+        public sealed record ProfileCreationForm(
+            [Required, StringLength(100)] string Name,
+            [Required] DateOnly? BirthDate,
+            [Required, StringLength(20)] string Avatar,
+            [Required, StringLength(20)] string Color,
+            IFormFile? Photo);
+
+        public sealed record ProfileDetails(Guid Id, string Name, DateOnly BirthDate, bool CanManage, string Avatar, string Color, string? PhotoUrl)
+        {
+            public static ProfileDetails From(ChildProfile profile, Guid accountId)
+            {
+                return new(profile.Id, profile.Name, profile.BirthDate, profile.OwnerId == accountId, profile.Avatar, profile.Color, profile.PhotoVersion.HasValue ? $"/api/child-profiles/{profile.Id}/photo?v={profile.PhotoVersion}" : null);
+            }
+        }
     }
 }

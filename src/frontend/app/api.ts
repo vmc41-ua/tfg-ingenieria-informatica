@@ -1,4 +1,4 @@
-﻿export type Profile = { id: string; name: string; birthDate: string; canManage: boolean };
+﻿export type Profile = { id: string; name: string; birthDate: string; canManage: boolean; avatar?:string; color?:string; photoUrl?:string|null };
 
 export type PhotoAdjustment = { x: number; y: number; width: number; height: number; quarterTurns: number; brightness?: number; contrast?: number; warmth?: number; filter?: number };
 

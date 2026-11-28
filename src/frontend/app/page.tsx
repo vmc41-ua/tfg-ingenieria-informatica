@@ -7,6 +7,8 @@ import ArtworkUpload from "./artwork-upload";
 import ArtworkViewer from "./artwork-viewer";
 import ArtworkEditor from "./artwork-editor";
 import ArtworkCollections from "./artwork-collections";
+import ProfileAvatar from "./profile-avatar";
+import ProfileAppearance, { ProfileAppearanceOptions } from "./profile-appearance";
 import ProfileSharing from "./profile-sharing";
 import DateField from "./date-field";
 import CreationPlace from "./creation-place";
@@ -16,7 +18,7 @@ import logo from "../../../assets/branding/logo-oficial.png";
 import { ageAt, api, ApiError, dateLabel, localDate, type Artwork, type Profile } from "./api";
 
 type Panel = "gallery" | "profiles" | "profile-form" | "upload" | "account" | "collections";
-type Session = { email: string; displayName: string | null };
+type Session = { email: string; displayName: string | null; photoUrl?: string|null };
 
 const monthFormatter = new Intl.DateTimeFormat("es-ES", { month: "long", year: "numeric", timeZone: "UTC" });
 const monthLabel = (month: string) => monthFormatter.format(new Date(month + "-01T00:00:00Z"));
@@ -33,6 +35,7 @@ async function loadFamilyArchive() {
 
 export default function Home() {
   const [email, setEmail] = useState<string | null | undefined>();
+  const [accountPhoto,setAccountPhoto]=useState<string|null>(null);
   const [displayName, setDisplayName] = useState("");
   const [registering, setRegistering] = useState(false);
   const [accessErrors, setAccessErrors] = useState<Record<string, string>>({});
@@ -48,6 +51,10 @@ export default function Home() {
   const [editing, setEditing] = useState<Profile | null>(null);
   const [confirmProfileDelete, setConfirmProfileDelete] = useState<Profile | null>(null);
   const profileFormHeading = useRef<HTMLHeadingElement>(null);
+  const [newProfileAppearance, setNewProfileAppearance] = useState({ avatar: "initials", color: "lavender" });
+  const [newProfileName, setNewProfileName] = useState("");
+  const [newProfilePhotoName, setNewProfilePhotoName] = useState("");
+  const newProfilePhoto = useRef<HTMLInputElement>(null);
   const [selected, setSelected] = useState<Artwork | null>(null);
   const [detailVisit, setDetailVisit] = useState(0);
   const detailRegion = useRef<HTMLElement | null>(null);
@@ -106,7 +113,7 @@ export default function Home() {
       result => {
         if (!active) return;
         setEmail(result.email);
-        setDisplayName(result.displayName ?? "");
+        setDisplayName(result.displayName ?? ""); setAccountPhoto(result.photoUrl??null);
       },
       reason => {
         if (!active) return;
@@ -238,7 +245,7 @@ export default function Home() {
       if (registering) await api("/account/register", "POST", credentials);
       await api("/account/login", "POST", credentials);
       const session = await api<Session>("/account/session");
-      setDisplayName(session.displayName ?? "");
+      setDisplayName(session.displayName ?? ""); setAccountPhoto(session.photoUrl ?? null);
       setEmail(session.email);
     }, reason => {
       if (reason instanceof ApiError && reason.status === 401) return "El correo o la contraseña no son correctos.";
@@ -250,6 +257,11 @@ export default function Home() {
   function navigate(next: Panel) {
     rememberCollection(null, next === "collections" ? "collections" : "gallery");
     if (next === "upload") setUploadVisited(true);
+    if (next === "profile-form") {
+      setNewProfileAppearance({ avatar: "initials", color: "lavender" });
+      setNewProfilePhotoName("");
+      setNewProfileName("");
+    }
     returnToArtwork.current = null;
     galleryReturn.current = null;
     returnToCollection.current = null;
@@ -274,7 +286,12 @@ export default function Home() {
         await api(`/child-profiles/${currentProfile.id}`, "PUT", data);
         setProfiles(items => items.map(item => item.id === currentProfile.id ? { ...item, ...data } : item));
       } else {
-        const profile = await api<Profile>("/child-profiles", "POST", data);
+        fields.set("name", data.name);
+        fields.set("avatar", newProfileAppearance.avatar);
+        fields.set("color", newProfileAppearance.color);
+        const photo = fields.get("photo");
+        if (!(photo instanceof File) || !photo.name) fields.delete("photo");
+        const profile = await api<Profile>("/child-profiles", "POST", fields);
         setProfiles(items => [...items, profile]);
       }
 
@@ -340,7 +357,7 @@ export default function Home() {
   function logout() {
     void perform(async () => {
       await api("/account/logout", "POST");
-      setEmail(null); setDisplayName("");
+      setEmail(null); setDisplayName(""); setAccountPhoto(null);
       setProfiles([]); setArtworks([]);
       navigate("gallery");
     }, "No se pudo cerrar la sesión.");
@@ -446,7 +463,7 @@ export default function Home() {
             <button disabled={busy} className={panel === "profiles" || panel === "profile-form" ? "current" : ""} onClick={() => navigate("profiles")}><OutlineIcon name="profile" className="nav-icon" /><span>Perfiles</span></button>
           </nav>
           <details className="account-menu" key={panel} onKeyDown={event => { if (event.key === "Escape") { event.currentTarget.open = false; event.currentTarget.querySelector("summary")?.focus(); } }}>
-            <summary aria-label="Menú de cuenta"><span className="profile-avatar" aria-hidden="true">{(displayName || email || "").trim().slice(0, 1).toLocaleUpperCase("es")}</span><span>Mi cuenta</span></summary>
+            <summary aria-label="Menú de cuenta"><ProfileAvatar name={displayName||email||""} photoUrl={accountPhoto}/><span>Mi cuenta</span></summary>
             <div className="account-popover"><div className="account-identity"><strong>{displayName || "Mi cuenta"}</strong><span>{email}</span></div><button type="button" disabled={busy} onClick={() => navigate("account")}>Mi cuenta</button><button type="button" disabled={busy} onClick={logout}>Cerrar sesión</button></div>
           </details>
         </div>
@@ -507,7 +524,7 @@ export default function Home() {
                   </div>
                   <label><span className="sr-only">Orden de la galería</span><select className="gallery-sort" value={order} onChange={event => setOrder(event.target.value)}><option value="recent">↓ Más recientes</option><option value="oldest">↑ Más antiguos</option></select></label>
                 </div>
-                <div className="profile-filters" aria-label="Filtrar por perfil infantil"><span className="filter-caption">PERFILES</span><button className="filter-chip" type="button" aria-pressed={!child} onClick={() => setChild("")}>Todos los perfiles</button>{profiles.map(profile => <button key={profile.id} className="filter-chip" type="button" aria-pressed={child === profile.id} onClick={() => setChild(child === profile.id ? "" : profile.id)}> {profile.name}</button>)}</div>
+                <div className="profile-filters" aria-label="Filtrar por perfil infantil"><span className="filter-caption">PERFILES</span><button className="filter-chip" type="button" aria-pressed={!child} onClick={() => setChild("")}>Todos los perfiles</button>{profiles.map(profile => <button key={profile.id} className="filter-chip" type="button" aria-pressed={child === profile.id} onClick={() => setChild(child === profile.id ? "" : profile.id)}><ProfileAvatar profile={profile}/> {profile.name}</button>)}</div>
                 {filtersOpen && <div className="advanced-filters" id="advanced-gallery-filters">
                   <fieldset className="age-filter"><legend>Edad al crear el dibujo</legend><label>Desde<input type="number" min="0" max="120" step="1" value={ageFrom} placeholder="0 años" aria-invalid={invalidAgeRange} onChange={event => setAgeFrom(event.target.value)} /></label><label>Hasta<input type="number" min="0" max="120" step="1" value={ageTo} placeholder="Cualquier edad" aria-invalid={invalidAgeRange} onChange={event => setAgeTo(event.target.value)} /></label></fieldset>
                   <label>Lugar de creación<select value={place} onChange={event => setPlace(event.target.value)}><option value="">Todos los lugares</option>{[...places].sort((a, b) => a[1].localeCompare(b[1], "es")).map(([key, name]) => <option key={key} value={"place:" + key}>{name}</option>)}</select></label>
@@ -546,7 +563,7 @@ export default function Home() {
                             <img src={artwork.thumbnailUrl ?? artwork.previewUrl ?? artwork.photoUrl} alt="" loading="lazy" decoding="async" />
                             <div className="card-caption">
                               <h3>{artwork.title}</h3>
-                              <p className="profile-name">{profileById.get(artwork.childProfileId)?.name} · {dateLabel(artwork.creationDate)}</p>
+                              <p className="profile-name"><ProfileAvatar profile={profileById.get(artwork.childProfileId)}/>{profileById.get(artwork.childProfileId)?.name} · {dateLabel(artwork.creationDate)}</p>
                             </div>
                           </button>
                           <button type="button" className="favorite-button" aria-pressed={artwork.isFavorite}
@@ -585,7 +602,7 @@ export default function Home() {
             {profiles.length > 0 && (
               <ul className="profile-list">{profiles.map(profile => (
                 <li key={profile.id}>
-                  <span className="profile-name">{profile.name}{!profile.canManage && <small className="hint"> · Compartido contigo</small>}</span>
+                  <span className="profile-name"><ProfileAvatar profile={profile}/>{profile.name}{!profile.canManage && <small className="hint"> · Compartido contigo</small>}</span>
                   {profile.canManage && <div className="actions">
                     <button className="text-button" disabled={busy} onClick={() => { navigate("profile-form"); setEditing(profile); }}>Editar</button>
                     <button className="text-button" disabled={busy} onClick={() => { setEditing(null); setSharing(profile); setConfirmProfileDelete(null); }}>Compartir</button>
@@ -619,10 +636,32 @@ export default function Home() {
             </header>
             <div className="creation-content">
               <ValidatedForm key={`profile-form-${editing?.id ?? "new"}`} onSubmit={saveProfile} className="form-grid">
-                <Field>Nombre<input name="name" maxLength={100} defaultValue={editing?.name} required /></Field>
+                <Field>Nombre<input name="name" maxLength={100} defaultValue={editing?.name} required
+                  onChange={editing ? undefined : event => setNewProfileName(event.target.value)} /></Field>
                 <DateField label="Fecha de nacimiento" name="birthDate" defaultValue={editing?.birthDate} required />
+                {!editing && (
+                  <div className="profile-appearance new-profile-appearance">
+                    <h2>Personalización</h2>
+                    <label className="portrait-upload">
+                      <span className="portrait-upload-label">Elegir fotografía</span>
+                      <input ref={newProfilePhoto} name="photo" type="file" accept="image/jpeg,image/png" disabled={busy}
+                        onChange={event => setNewProfilePhotoName(event.target.files?.[0]?.name ?? "")} />
+                    </label>
+                    <p className="hint">{newProfilePhotoName || "Opcional · JPEG o PNG, hasta 2 MiB."}</p>
+                    {newProfilePhotoName && <button type="button" className="text-button" disabled={busy} onClick={() => {
+                      if (newProfilePhoto.current) newProfilePhoto.current.value = "";
+                      setNewProfilePhotoName("");
+                    }}>Quitar fotografía</button>}
+                    <ProfileAppearanceOptions name={newProfileName} {...newProfileAppearance} disabled={busy}
+                      onChange={(avatar, color) => setNewProfileAppearance({ avatar, color })} />
+                  </div>
+                )}
                 <Actions busy={busy} cancel={() => navigate("profiles")}>Guardar perfil</Actions>
               </ValidatedForm>
+              {editing && <ProfileAppearance key={`profile-appearance-${editing.id}`} profile={editing} onProfile={updated => {
+                setEditing(updated);
+                setProfiles(items => items.map(item => item.id === updated.id ? updated : item));
+              }} />}
             </div>
           </section>
         )}
@@ -632,6 +671,7 @@ export default function Home() {
             <h1>Mi cuenta</h1>
             <p className="hint">{email}</p>
             <div className="account-blocks"><section className="account-block"><h2>Datos personales</h2>
+            <ProfileAppearance name={displayName || email || ""} photoUrl={accountPhoto} onPhoto={setAccountPhoto} />
             <ValidatedForm key={displayName} onSubmit={saveAccount} className="form-grid">
               <Field>Nombre visible<input name="displayName" autoComplete="name" maxLength={100} defaultValue={displayName} /></Field>
               <Actions busy={busy} cancel={() => navigate("gallery")}>Guardar perfil adulto</Actions>

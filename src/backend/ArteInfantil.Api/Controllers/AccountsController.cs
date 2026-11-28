@@ -50,7 +50,7 @@ public sealed class AccountsController(
             return Unauthorized();
         }
 
-        return new SessionDetails(account.Email, account.DisplayName);
+        return new SessionDetails(account.Email, account.DisplayName, account.PhotoVersion.HasValue ? $"/api/account/photo?v={account.PhotoVersion}" : null);
     }
 
     [Authorize]
@@ -82,7 +82,7 @@ public sealed class AccountsController(
             return IdentityProblem(result);
         }
 
-        return new SessionDetails(account.Email, account.DisplayName);
+        return new SessionDetails(account.Email, account.DisplayName, account.PhotoVersion.HasValue ? $"/api/account/photo?v={account.PhotoVersion}" : null);
     }
 
     [Authorize]
@@ -121,5 +121,5 @@ public sealed class AccountsController(
         [Required(ErrorMessage = "Introduce la contraseña actual."), StringLength(128, ErrorMessage = "La contraseña actual no puede superar los 128 caracteres.")] string CurrentPassword,
         [Required(ErrorMessage = "Introduce la nueva contraseña."), StringLength(128, ErrorMessage = "La nueva contraseña no puede superar los 128 caracteres.")] string NewPassword);
 
-    public sealed record SessionDetails(string Email, string? DisplayName);
+    public sealed record SessionDetails(string Email, string? DisplayName, string? PhotoUrl);
 }

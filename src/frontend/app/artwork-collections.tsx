@@ -5,6 +5,7 @@ import { Field, ValidatedForm } from "./form-validation";
 import { useEffect, useRef, useState, type FormEvent } from "react";
 import CollectionForm, { type CollectionDraft } from "./collection-form";
 import OutlineIcon from "./outline-icon";
+import ProfileAvatar from "./profile-avatar";
 import { api, ApiError, dateLabel, type Artwork, type Profile } from "./api";
 
 export type Collection = { id: string; name: string; artworkIds: string[] };
@@ -247,7 +248,7 @@ export default function ArtworkCollections({ artworks, profiles, inGallery, visi
                         artwork.thumbnailUrl ?? artwork.previewUrl ?? artwork.photoUrl} alt="" loading={index === 0 ? "eager" : "lazy"} decoding="async" />
                       <div className="card-caption">
                         <h2>{artwork.title}</h2>
-                        <p className="profile-name">{profile && <>{profile.name} · </>}{dateLabel(artwork.creationDate)}</p>
+                        <p className="profile-name">{profile && <><ProfileAvatar profile={profile} />{profile.name} · </>}{dateLabel(artwork.creationDate)}</p>
                       </div>
                     </button>
                   </li>

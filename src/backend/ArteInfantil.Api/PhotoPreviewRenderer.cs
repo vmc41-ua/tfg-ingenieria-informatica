@@ -20,6 +20,27 @@ namespace ArteInfantil.Api
             finally { _slots.Release(); }
         }
 
+        public static async Task<(byte[] Content, string MediaType)?> NormalizePortraitAsync(IFormFile photo, CancellationToken ct)
+        {
+            if (photo.Length is <= 0 or > 2 * 1024 * 1024)
+            {
+                return null;
+            }
+
+            using MemoryStream buffer = new(); await photo.CopyToAsync(buffer, ct); buffer.Position = 0;
+            using SKCodec? codec = SKCodec.Create(buffer);
+            if (codec is null || codec.EncodedFormat is not (SKEncodedImageFormat.Jpeg or SKEncodedImageFormat.Png) ||
+                codec.Info.Width <= 0 || codec.Info.Height <= 0 || (long)codec.Info.Width * codec.Info.Height > 16_000_000)
+            {
+                return null;
+            }
+
+            string mediaType = codec.EncodedFormat == SKEncodedImageFormat.Png ? "image/png" : "image/jpeg";
+            using MemoryStream source = new(buffer.ToArray());
+            byte[]? result = await RenderAsync(source, new ArtworkPhoto(Guid.NewGuid(), "portrait", mediaType, codec.Info.Width, codec.Info.Height), ct, 384);
+            return result is null || result.Length > 512 * 1024 ? null : (result, mediaType);
+        }
+
         private static byte[]? Render(Stream source, ArtworkPhoto photo, int maximumDimension)
         {
             using SKCodec? codec = SKCodec.Create(source);
