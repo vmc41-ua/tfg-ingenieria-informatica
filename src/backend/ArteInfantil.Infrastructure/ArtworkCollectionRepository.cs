@@ -16,9 +16,13 @@ namespace ArteInfantil.Infrastructure
                 .ThenBy(collection => collection.Id)
                 .Select(collection => new ArtworkCollectionSummary(collection.Id, collection.Name,
                     db.CollectionArtworks.Where(item => item.CollectionId == collection.Id && accessibleArtworks.Contains(item.ArtworkId))
-                        .OrderBy(item => item.ArtworkId).Select(item => item.ArtworkId).ToArray()))
+                        .OrderBy(item => item.ArtworkId).Select(item => item.ArtworkId).ToArray(), collection.Dedication, collection.CoverArtworkId))
                 .ToListAsync(cancellationToken);
-            return results;
+            return results.Select(collection => collection with
+            {
+                CoverArtworkId = collection.CoverArtworkId is Guid cover && collection.ArtworkIds.Contains(cover)
+                    ? cover : collection.ArtworkIds.Select(id => (Guid?)id).FirstOrDefault()
+            }).ToArray();
         }
 
         public Task<ArtworkCollection?> FindAsync(Guid ownerId, Guid collectionId, CancellationToken cancellationToken)
@@ -50,6 +54,8 @@ namespace ArteInfantil.Infrastructure
             {
                 await using IDbContextTransaction transaction = await db.Database.BeginTransactionAsync(cancellationToken);
                 await items.ExecuteDeleteAsync(cancellationToken);
+                await ByOwner(ownerId).Where(collection => collection.Id == collectionId && collection.CoverArtworkId == artworkId)
+                    .ExecuteUpdateAsync(update => update.SetProperty(collection => collection.CoverArtworkId, (Guid?)null), cancellationToken);
                 await transaction.CommitAsync(cancellationToken);
                 return true;
             }
@@ -87,6 +93,11 @@ namespace ArteInfantil.Infrastructure
                 return false;
             }
 
+            if (collection.CoverArtworkId is Guid cover && !ids.Contains(cover))
+            {
+                return false;
+            }
+
             db.ArtworkCollections.Add(collection);
             foreach (Guid id in ids)
             {
@@ -95,6 +106,25 @@ namespace ArteInfantil.Infrastructure
 
             await db.SaveChangesAsync(cancellationToken);
             await transaction.CommitAsync(cancellationToken);
+            return true;
+        }
+
+        public async Task<bool> SetPresentationAsync(Guid ownerId, Guid collectionId, string? dedication, Guid? coverArtworkId, CancellationToken cancellationToken)
+        {
+            ArtworkCollection? collection = await FindAsync(ownerId, collectionId, cancellationToken);
+            if (collection is null)
+            {
+                return false;
+            }
+
+            if (coverArtworkId is Guid cover && (!await AccessibleArtworks(ownerId).ContainsAsync(cover, cancellationToken)
+                || !await db.CollectionArtworks.AnyAsync(item => item.CollectionId == collectionId && item.ArtworkId == cover, cancellationToken)))
+            {
+                return false;
+            }
+
+            collection.SetPresentation(dedication, coverArtworkId);
+            await db.SaveChangesAsync(cancellationToken);
             return true;
         }
 

@@ -131,6 +131,7 @@ public sealed class FamilyDbContext(DbContextOptions<FamilyDbContext> options)
         builder.Entity<ArtworkCollection>(collections =>
         {
             collections.Property(collection => collection.Name).HasMaxLength(ArtworkCollection.NameMaxLength).IsRequired();
+            collections.Property(collection => collection.Dedication).HasMaxLength(ArtworkCollection.DedicationMaxLength);
             collections.HasOne<FamilyAccount>()
                 .WithMany()
                 .HasForeignKey(collection => collection.OwnerId);

@@ -71,6 +71,13 @@ namespace ArteInfantil.Infrastructure.Migrations
                         .ValueGeneratedOnAdd()
                         .HasColumnType("uniqueidentifier");
 
+                    b.Property<Guid?>("CoverArtworkId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<string>("Dedication")
+                        .HasMaxLength(500)
+                        .HasColumnType("nvarchar(500)");
+
                     b.Property<string>("Name")
                         .IsRequired()
                         .HasMaxLength(100)

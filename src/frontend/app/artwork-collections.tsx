@@ -8,7 +8,7 @@ import OutlineIcon from "./outline-icon";
 import ProfileAvatar from "./profile-avatar";
 import { api, ApiError, dateLabel, type Artwork, type Profile } from "./api";
 
-export type Collection = { id: string; name: string; artworkIds: string[] };
+export type Collection = { id: string; name: string; artworkIds: string[]; dedication?: string | null; coverArtworkId?: string | null };
 
 export default function ArtworkCollections({ artworks, profiles, inGallery, visible, view, onViewChange, onOpenArtwork, onBusyChange }: {
   artworks: Artwork[];
@@ -22,6 +22,7 @@ export default function ArtworkCollections({ artworks, profiles, inGallery, visi
 }) {
   const [collections, setCollections] = useState<Collection[]>([]);
   const [renaming, setRenaming] = useState(false);
+  const [editingPresentation, setEditingPresentation] = useState(false);
   const [confirmDelete, setConfirmDelete] = useState(false);
   const [loading, setLoading] = useState(true);
   const [busy, setBusy] = useState(false);
@@ -30,6 +31,8 @@ export default function ArtworkCollections({ artworks, profiles, inGallery, visi
   const [workSearch, setWorkSearch] = useState("");
   const creating = view === "new";
   const detailHeading = useRef<HTMLHeadingElement>(null);
+  const presentationField = useRef<HTMLTextAreaElement>(null);
+  const presentationButton = useRef<HTMLButtonElement>(null);
   const editButton = useRef<HTMLButtonElement>(null);
   const worksHeading = useRef<HTMLLegendElement>(null);
   const createHeading = useRef<HTMLHeadingElement>(null);
@@ -48,10 +51,11 @@ export default function ArtworkCollections({ artworks, profiles, inGallery, visi
   useEffect(() => {
     if (editingWorks) worksHeading.current?.focus();
   }, [editingWorks]);
+  useEffect(() => { if (editingPresentation) presentationField.current?.focus(); }, [editingPresentation]);
   const selected = collections.find(collection => collection.id === view);
   const artworksById = new Map(artworks.map(artwork => [artwork.id, artwork]));
   const profilesById = new Map(profiles.map(profile => [profile.id, profile]));
-  const orderedIds = selected ? selected.artworkIds : [];
+  const orderedIds = selected ? [selected.coverArtworkId, ...selected.artworkIds.filter(id => id !== selected.coverArtworkId)].filter((id): id is string => !!id) : [];
   const selectedWorks = orderedIds.flatMap(id => {
     const artwork = artworksById.get(id);
     return artwork ? [artwork] : [];
@@ -64,6 +68,7 @@ export default function ArtworkCollections({ artworks, profiles, inGallery, visi
   function changeView(next: string | null) {
     setError("");
     setRenaming(false);
+    setEditingPresentation(false);
     setConfirmDelete(false);
     setEditingWorks(false);
     setWorkSearch("");
@@ -188,10 +193,10 @@ export default function ArtworkCollections({ artworks, profiles, inGallery, visi
       {!loading && !collections.length && <p className="hint collection-empty">Aún no hay colecciones.</p>}
       {collections.length > 0 && <div className="collection-cards" role="group" aria-label="Tus colecciones">
         {collections.map(item=>{
-          const cover = item.artworkIds.flatMap(id => {
+          const cover = [item.coverArtworkId, ...item.artworkIds.filter(id => id !== item.coverArtworkId)].filter((id): id is string => !!id).flatMap(id => {
             const artwork = artworksById.get(id);
             return artwork ? [artwork] : [];
-          }).slice(0, 4);
+          }).slice(0, item.coverArtworkId ? 1 : 4);
           return <button type="button" className="collection-card" key={item.id} aria-label={`Abrir colección ${item.name}`} disabled={busy} onClick={() => changeView(item.id)}>
             <span className={`collection-cover${cover.length===1?" single-cover":""}`} aria-hidden="true">{cover.length?cover.map(work=><img key={work.id} src={work.thumbnailUrl??work.previewUrl??work.photoUrl} alt="" loading="lazy"/>):<OutlineIcon name="collection"/>}</span>
             <span className="collection-card-caption"><strong>{item.name}</strong><small>{item.artworkIds.length} {item.artworkIds.length===1?"obra":"obras"}</small></span>
@@ -215,7 +220,24 @@ export default function ArtworkCollections({ artworks, profiles, inGallery, visi
               <OutlineIcon name="collection" /> {editingWorks ? "Cerrar edición" : "Editar obras"}
             </button>
           </header>
+          {selected.dedication && <blockquote className="collection-dedication">{selected.dedication}</blockquote>}
           {error && <p className="message error" role="alert">{error}</p>}
+          {editingPresentation && <ValidatedForm id="collection-presentation" className="collection-presentation-form form-grid" onSubmit={event => {
+            event.preventDefault();
+            const data = new FormData(event.currentTarget);
+            const dedication = String(data.get("dedication")).trim();
+            const coverArtworkId = String(data.get("cover")) || null;
+            void perform(async () => {
+              await api(`/collections/${selected.id}/presentation`, "PUT", { dedication, coverArtworkId });
+              setCollections(items => items.map(item => item.id === selected.id ? { ...item, dedication, coverArtworkId } : item));
+              setEditingPresentation(false);
+              presentationButton.current?.focus();
+            }, "No se pudo guardar la presentación.");
+          }}>
+            <Field>Dedicatoria (opcional)<textarea ref={presentationField} disabled={busy} name="dedication" defaultValue={selected.dedication ?? ""} maxLength={500} rows={3} /></Field>
+            <Field>Portada<select disabled={busy} name="cover" defaultValue={selected.coverArtworkId ?? ""}><option value="">Automática</option>{selectedWorks.map(work => <option value={work.id} key={work.id}>{work.title}</option>)}</select></Field>
+            <div className="actions"><button className="button primary" disabled={busy}>Guardar presentación</button><button className="button secondary" type="button" disabled={busy} onClick={() => { setEditingPresentation(false); presentationButton.current?.focus(); }}>Cancelar</button></div>
+          </ValidatedForm>}
           {editingWorks && (
             <fieldset className="collection-works" id="collection-works-picker">
               <legend ref={worksHeading} tabIndex={-1}>Obras de la colección</legend>
@@ -258,6 +280,7 @@ export default function ArtworkCollections({ artworks, profiles, inGallery, visi
           ) : !editingWorks && <div className="empty"><h2>Esta colección está vacía</h2><p>Usa «Editar obras» para añadir dibujos de la galería.</p></div>}
           <div className="collection-tools">
             <div className="actions" role="group" aria-label="Gestionar colección">
+              <button className="text-button" ref={presentationButton} disabled={busy} aria-expanded={editingPresentation} aria-controls="collection-presentation" onClick={() => { setEditingPresentation(!editingPresentation); setRenaming(false); }}>Portada y dedicatoria</button>
               <button className="text-button" disabled={busy} onClick={() => {
                 setRenaming(true);
                 setConfirmDelete(false);

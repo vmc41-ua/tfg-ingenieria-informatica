@@ -25,9 +25,10 @@ namespace ArteInfantil.Api.Controllers
         {
             ArtworkCollection collection = new(OwnerId, request.Name.Trim());
             Guid[] ids = (request.ArtworkIds ?? []).Distinct().ToArray();
+            collection.SetPresentation(request.Dedication, request.CoverArtworkId);
             if (!await collections.CreateAsync(collection, ids, cancellationToken))
             {
-                return ValidationProblem(new ValidationProblemDetails(new Dictionary<string, string[]> { ["artworkIds"] = ["Revisa las obras seleccionadas. Puede que alguna ya no esté disponible."] }));
+                return ValidationProblem(new ValidationProblemDetails(new Dictionary<string, string[]> { ["artworkIds"] = ["Revisa las obras seleccionadas y la portada. Puede que alguna ya no esté disponible."] }));
             }
 
             ArtworkCollectionSummary saved = (await collections.ListAsync(OwnerId, cancellationToken)).Single(item => item.Id == collection.Id);
@@ -48,6 +49,13 @@ namespace ArteInfantil.Api.Controllers
             return NoContent();
         }
 
+        [HttpPut("{id:guid}/presentation")]
+        public async Task<IActionResult> SetPresentationAsync(Guid id, PresentationInput request, CancellationToken cancellationToken)
+        {
+            return await collections.SetPresentationAsync(OwnerId, id, request.Dedication, request.CoverArtworkId, cancellationToken)
+                ? NoContent() : NotFound();
+        }
+
         [HttpDelete("{id:guid}")]
         public async Task<IActionResult> DeleteAsync(Guid id, CancellationToken cancellationToken)
         {
@@ -64,8 +72,10 @@ namespace ArteInfantil.Api.Controllers
         }
 
         public sealed record CollectionInput([Required, StringLength(ArtworkCollection.NameMaxLength)] string Name,
-            [MaxLength(1000)] Guid[]? ArtworkIds = null);
+            [MaxLength(1000)] Guid[]? ArtworkIds = null,
+            [StringLength(ArtworkCollection.DedicationMaxLength)] string? Dedication = null, Guid? CoverArtworkId = null);
 
+        public sealed record PresentationInput([StringLength(ArtworkCollection.DedicationMaxLength)] string? Dedication, Guid? CoverArtworkId);
 
         public sealed record MembershipInput([Required] bool? Included);
     }
