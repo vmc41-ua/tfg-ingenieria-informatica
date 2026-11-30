@@ -21,7 +21,7 @@ export default function CollectionForm({ artworks, busy, error, onSave, onCancel
     onSave({ name: String(data.get("name")).trim(), dedication: String(data.get("dedication")).trim(), artworkIds: chosen, coverArtworkId: coverId || null });
   }}>
     {error && <p className="message error" role="alert">{error}</p>}
-    <fieldset disabled={busy} className="collection-form-fields">
+    <fieldset disabled={busy} className="collection-form-fields collection-details-fields">
       <legend>Datos de la colección</legend>
       <Field>Nombre de la nueva colección<input name="name" maxLength={100} required /></Field>
       <Field>Dedicatoria (opcional)<textarea name="dedication" maxLength={500} rows={3} placeholder="Unas palabras para acompañar sus dibujos" /></Field>
@@ -36,7 +36,10 @@ export default function CollectionForm({ artworks, busy, error, onSave, onCancel
         <span>{work.title}<small>{dateLabel(work.creationDate)}</small></span>
       </label>)}</div>
       {!matches.length && <p className="hint">{artworks.length ? "No hay dibujos con ese nombre." : "Puedes crear la colección y añadir dibujos más adelante."}</p>}
-      {!!chosen.length && <Field>Portada<select value={coverId} onChange={event => setCover(event.target.value)}>{chosen.map(id => <option key={id} value={id}>{artworks.find(work => work.id === id)?.title}</option>)}</select></Field>}
+      {!!chosen.length && <div className="collection-cover-editor">
+        <Field>Portada<select value={coverId} onChange={event => setCover(event.target.value)}>{chosen.map(id => <option key={id} value={id}>{artworks.find(work => work.id === id)?.title}</option>)}</select></Field>
+        {artworks.find(work => work.id === coverId) && <img src={artworks.find(work => work.id === coverId)?.thumbnailUrl ?? artworks.find(work => work.id === coverId)?.previewUrl ?? artworks.find(work => work.id === coverId)?.photoUrl} alt={`Portada: ${artworks.find(work => work.id === coverId)?.title}`} />}
+      </div>}
     </fieldset>
     <div className="actions"><button className="button primary" disabled={busy}>Crear colección</button><button type="button" className="button secondary" disabled={busy} onClick={onCancel}>Cancelar</button></div>
   </ValidatedForm>;
