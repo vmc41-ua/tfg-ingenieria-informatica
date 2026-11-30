@@ -282,6 +282,14 @@ export default function ArtworkCollections({ artworks, profiles, inGallery, visi
             <div className="actions" role="group" aria-label="Exportar colección">
               <button className="text-button" disabled={busy || !selected.artworkIds.length} onClick={() => {
                 void perform(async () => {
+                  const { downloadAlbum } = await import("./collection-album");
+                  const included = selected.artworkIds.map(id => artworks.find(artwork => artwork.id === id));
+                  if (included.some(artwork => !artwork)) throw new Error("Faltan obras de la colección.");
+                  await downloadAlbum(selected.name, included as Artwork[], profiles, selected.dedication, selected.coverArtworkId);
+                }, "No se pudo generar el álbum. Actualiza la página para comprobar las obras disponibles e inténtalo de nuevo.");
+              }}>Descargar álbum en PDF</button>
+              <button className="text-button" disabled={busy || !selected.artworkIds.length} onClick={() => {
+                void perform(async () => {
                   const response = await fetch(`/api/collections/${selected.id}/archive`, { cache: "no-store", signal: AbortSignal.timeout(120_000) });
                   if (!response.ok) throw new Error("No se pudo descargar la colección.");
                   const url = URL.createObjectURL(await response.blob());
