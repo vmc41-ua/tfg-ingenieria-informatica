@@ -1,30 +1,77 @@
-# API de Recuerdos
+<p align="center">
+  <img src="../../assets/branding/logo-oficial.png" alt="Logotipo de Recuerdos" width="80">
+</p>
 
-En desarrollo, la API usa la base de datos `ArteInfantil` de SQL Server LocalDB con autenticación de Windows. Ejecuta estos comandos desde `src/backend`.
+<h1 align="center">Backend y API de Recuerdos</h1>
+
+<p align="center">
+  <img src="https://img.shields.io/badge/.NET-10-512BD4?logo=dotnet&logoColor=white" alt=".NET 10">
+  <img src="https://img.shields.io/badge/ASP.NET_Core-10-512BD4?logo=dotnet&logoColor=white" alt="ASP.NET Core">
+  <img src="https://img.shields.io/badge/SQL_Server-CC2927?logo=microsoftsqlserver&logoColor=white" alt="SQL Server">
+</p>
+
+El backend está desarrollado con ASP.NET Core y .NET 10. Expone la API que utiliza la interfaz web y organiza el acceso a la base de datos y a los archivos de las obras.
+
+## Requisitos
+
+- .NET 10 SDK.
+- SQL Server Express LocalDB para el desarrollo local en Windows.
+- FFmpeg en el PATH para procesar notas de voz.
+
+Los comandos siguientes se ejecutan en PowerShell desde `src/backend`.
+
+## Preparación de la base de datos
+
+Restaura las herramientas de .NET y crea o actualiza la base de datos local:
 
 ```powershell
 dotnet tool restore
 $env:ASPNETCORE_ENVIRONMENT = 'Development'
 dotnet ef database update --project ArteInfantil.Infrastructure --startup-project ArteInfantil.Api
-dotnet run --project ArteInfantil.Api --launch-profile https
 ```
 
-La conexión se puede cambiar con la variable `ConnectionStrings__FamilyDatabase`. Fuera del entorno de desarrollo, hay que configurarla antes de iniciar la API.
+La configuración de desarrollo utiliza la instancia `(localdb)\MSSQLLocalDB` y una base de datos llamada `ArteInfantil`.
 
-El registro y el inicio de sesión reciben un JSON con `email` y `password`. La contraseña debe tener al menos 12 caracteres e incluir mayúscula, minúscula, número y símbolo. Al iniciar sesión, la API devuelve una cookie. Las peticiones a las rutas de perfiles deben incluirla.
+## Inicio de la API
 
-| Método | Ruta | Operación |
+```powershell
+dotnet run --project ArteInfantil.Api --launch-profile http
+```
+
+La API se inicia en `http://localhost:5133`. Este perfil activa el entorno `Development`.
+
+## Consulta de los endpoints
+
+Con la API en ejecución en el entorno de desarrollo, se puede abrir `http://localhost:5133/openapi/v1.json`.
+
+Esta dirección devuelve un documento JSON con la descripción de las rutas, los parámetros y las respuestas de la API. Puede consultarse directamente o importarse en una herramienta compatible con OpenAPI, como Postman. Las operaciones que requieren autenticación mantienen sus controles de acceso.
+
+## Organización del código
+
+| Proyecto | Contenido |
+| --- | --- |
+| `ArteInfantil.Domain` | Entidades y reglas que deben cumplir sus datos. |
+| `ArteInfantil.Application` | Interfaces que definen las operaciones de acceso a los datos, almacenamiento y procesamiento. |
+| `ArteInfantil.Infrastructure` | Implementación del acceso a SQL Server con Entity Framework Core, almacenamiento de fotografías y procesamiento de audio. |
+| `ArteInfantil.Api` | Controladores que reciben las peticiones, autenticación, permisos y configuración de la aplicación. |
+
+## Configuración
+
+Los valores pueden definirse mediante variables de entorno antes de iniciar la API. El doble guion bajo separa los niveles de configuración de ASP.NET Core.
+
+| Variable | Función | Valor por defecto en desarrollo |
 | --- | --- | --- |
-| POST | `/api/account/register` | Registrar una cuenta familiar |
-| POST | `/api/account/login` | Iniciar sesión |
-| GET | `/api/account/session` | Consultar la sesión |
-| POST | `/api/account/logout` | Cerrar sesión |
-| GET | `/api/child-profiles` | Listar los perfiles de la cuenta |
-| POST | `/api/child-profiles` | Crear un perfil |
-| GET | `/api/child-profiles/{id}` | Consultar un perfil |
-| PUT | `/api/child-profiles/{id}` | Editar un perfil |
-| DELETE | `/api/child-profiles/{id}` | Eliminar un perfil |
+| `ConnectionStrings__FamilyDatabase` | Conexión con SQL Server. | Instancia `(localdb)\MSSQLLocalDB`, base de datos `ArteInfantil` y autenticación de Windows. |
+| `ArtworkPhotos__Directory` | Carpeta donde se almacenan las fotografías fuera del directorio público. | `%LOCALAPPDATA%\ArteInfantil\ArtworkPhotos`. |
+| `AudioProcessing__FfmpegPath` | Ruta al ejecutable de FFmpeg. | `ffmpeg`, disponible en el PATH. |
 
-Al crear o editar un perfil, envía `name` y `birthDate`. Escribe la fecha como `AAAA-MM-DD`, por ejemplo, `2020-05-14`.
+Por ejemplo, si FFmpeg no está en el PATH:
 
-En desarrollo, la descripción de la API está disponible en `https://localhost:7281/openapi/v1.json`.
+```powershell
+$env:AudioProcessing__FfmpegPath = 'C:\ffmpeg\bin\ffmpeg.exe'
+dotnet run --project ArteInfantil.Api --launch-profile http
+```
+
+## Copias de seguridad
+
+La copia de seguridad debe incluir la base de datos y la carpeta de fotografías configurada. Guardar únicamente la base de datos no conserva los archivos de imagen.
