@@ -178,7 +178,7 @@ export default function ArtworkCollections({ artworks, profiles, inGallery, visi
       <header className="section-heading collections-heading">
         <div>
           <h1 id="collections-title">Nuestras colecciones</h1>
-          <p className="section-intro">Reúne sus dibujos por temas, etapas o momentos.</p>
+          <p className="section-intro">Crea una colección con los dibujos que elijas.</p>
         </div>
         <button type="button" className="button primary" ref={addButton} disabled={busy || loading}
           onClick={() => changeView("new")}>
@@ -187,7 +187,7 @@ export default function ArtworkCollections({ artworks, profiles, inGallery, visi
       </header>
       {error && <p className="message error" role="alert">{error}</p>}
       {view && !loading && <button type="button" className="button secondary" onClick={() => changeView(null)}>
-        {inGallery ? "Volver a la galería" : "Volver a colecciones"}
+        Volver a colecciones
       </button>}
       {loading && <p className="hint" role="status">Cargando colecciones…</p>}
       {!loading && !collections.length && <p className="hint collection-empty">Aún no hay colecciones.</p>}
@@ -208,9 +208,10 @@ export default function ArtworkCollections({ artworks, profiles, inGallery, visi
           <button type="button" className="text-button collection-back" disabled={busy} onClick={() => {
             restoreAddFocus.current = true;
             changeView(null);
-          }}>{inGallery ? "Volver a la galería" : "Volver a colecciones"}</button>
+          }}>Volver a colecciones</button>
           <header className="section-heading collections-heading">
             <div>
+              <p className="collection-kind">Colección</p>
               <h1 id="collection-detail-title" ref={detailHeading} tabIndex={-1}>{selected.name}</h1>
               <p className="collection-count">{selectedWorks.length} {selectedWorks.length === 1 ? "obra" : "obras"}</p>
               {!!selectedWorks.length && <p className="collection-authors">{[...new Set(selectedWorks.map(work => profilesById.get(work.childProfileId)?.name).filter(Boolean))].join(" · ")}</p>}

@@ -163,7 +163,8 @@ textarea { resize: vertical; }
 .section-heading .primary { flex: 0 0 auto; }
 .filters { display: grid; grid-template-columns: 2fr 1fr 1fr 1.3fr; gap: .8rem; margin-bottom: 1.5rem; }
 .gallery-grid, .profile-list { list-style: none; padding: 0; margin: 0; }
-.gallery-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 15.5rem), 1fr)); gap: 1.1rem; }
+.gallery-grid { columns: 15.5rem; column-gap: 1.1rem; }
+.gallery-grid > .artwork-card { break-inside: avoid; margin-bottom: 1.1rem; }
 .artwork-card { background: var(--white); border: 1px solid var(--line); border-radius: 1rem; overflow: hidden; }
 .card-link { display: block; width: 100%; border: 0; padding: 0; text-align: left; background: transparent; color: inherit; }
 .card-link:focus-visible { outline-offset: -4px; }
@@ -655,6 +656,7 @@ input[aria-invalid="true"], select[aria-invalid="true"], textarea[aria-invalid="
 .gallery-collections { display: flex; flex-wrap: wrap; align-items: center; gap: .55rem; margin-bottom: 1.25rem; }
 .gallery-collections .filter-chip { max-width: 100%; white-space: normal; overflow-wrap: anywhere; }
 .collection-back { margin-bottom: .85rem; }
+.collection-kind { color: var(--muted); font-size: .9rem; margin-bottom: .3rem; }
 .collection-count { margin-top: .55rem; color: var(--muted); }
 .collection-gallery {
   display: grid;
@@ -666,7 +668,7 @@ input[aria-invalid="true"], select[aria-invalid="true"], textarea[aria-invalid="
   list-style: none;
 }
 .collection-gallery .collection-featured { grid-column: span 2; }
-.collection-gallery .card-link img { height: clamp(11rem, 27vw, 23rem); background: #f4eff9; }
+.collection-gallery .card-link img { height: auto; background: transparent; }
 .collection-gallery .card-caption h2 { font-size: 1.3rem; }
 .collection-works > .validated-field { max-width: 30rem; margin-bottom: .8rem; }
 .collection-works > .button { margin-top: .8rem; }

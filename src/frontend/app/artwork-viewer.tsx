@@ -16,11 +16,13 @@ export default function ArtworkViewer({ artwork, profile, artworks, busy, onBusy
   onOpen: (artwork: Artwork) => void; previous?: Artwork; next?: Artwork; position: number; total: number; fromCollection: boolean;
 }) {
   const [more, setMore] = useState(false);
+  const [showRelatedPicker, setShowRelatedPicker] = useState(false);
   const [confirmDelete, setConfirmDelete] = useState(false);
   const options = useRef<HTMLDivElement>(null);
   const optionsButton = useRef<HTMLButtonElement>(null);
   const deleteHeading = useRef<HTMLHeadingElement>(null);
   const editable = profile?.canManage === true;
+  useEffect(() => { setShowRelatedPicker(false); setMore(false); }, [artwork.id]);
   useEffect(() => {
     if (!more) return;
     function outside(event: PointerEvent) { if (!options.current?.contains(event.target as Node)) setMore(false); }
@@ -45,7 +47,7 @@ export default function ArtworkViewer({ artwork, profile, artworks, busy, onBusy
       {editable && <button className="button primary viewer-edit" disabled={busy} onClick={onEdit}><OutlineIcon name="edit" />Editar obra</button>}
       {editable && <div className="viewer-more" ref={options}>
         <button className="viewer-icon" ref={optionsButton} type="button" aria-label="Más opciones" title="Más opciones" disabled={busy} aria-expanded={more} onClick={() => setMore(!more)}><OutlineIcon name="more" /></button>
-        {more && <div className="viewer-options" role="group" aria-label="Más opciones de la obra"><button className="text-button danger-text" type="button" onClick={() => { setMore(false); setConfirmDelete(true); }}><OutlineIcon name="trash" />Eliminar obra</button></div>}
+        {more && <div className="viewer-options" role="group" aria-label="Más opciones de la obra"><button className="text-button" type="button" onClick={() => { setMore(false); setShowRelatedPicker(true); }}>Relacionar con otra obra</button><button className="text-button danger-text" type="button" onClick={() => { setMore(false); setConfirmDelete(true); }}><OutlineIcon name="trash" />Eliminar obra</button></div>}
       </div>}
     </>} />
     <div className="viewer-caption">
@@ -60,7 +62,7 @@ export default function ArtworkViewer({ artwork, profile, artworks, busy, onBusy
         {artwork.creationPlace && <p>Lugar de creación · {artwork.creationPlace}</p>}
         {artwork.originalLocation && <p>Ubicación del original · {artwork.originalLocation}</p>}
       </details>
-      <CreativeProcess artwork={artwork} disabled={busy} artworks={artworks} editable={editable} onBusyChange={onBusyChange} onOpen={onOpen} />
+      <CreativeProcess key={artwork.id} showPicker={showRelatedPicker} onClosePicker={() => { setShowRelatedPicker(false); optionsButton.current?.focus(); }} artwork={artwork} disabled={busy} artworks={artworks} editable={editable} onBusyChange={onBusyChange} onOpen={onOpen} />
     </div>
     {confirmDelete && <div className="viewer-delete collection-confirm" role="group" aria-label="Confirmar eliminación de la obra">
       <h2 tabIndex={-1} ref={deleteHeading}>Eliminar obra</h2>

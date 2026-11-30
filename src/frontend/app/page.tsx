@@ -488,7 +488,7 @@ function FamilyArchive({ onSessionResolved, onSessionChanged }: { onSessionResol
 
         {!loading && !loadFailed && panel === "gallery" && !collectionView && !selected && (
           <section className="section-heading gallery-heading">
-              <div><h1>Nuestra galería</h1><p className="section-intro">Un lugar para volver a sus creaciones.</p></div>
+              <div><h1>Nuestra galería</h1><p className="section-intro">Guarda los dibujos que quieres recordar.</p></div>
               <button className={profiles.length && !pendingUploadCount ? "button primary gallery-add" : "button primary"} disabled={busy} onClick={() => navigate(profiles.length ? "upload" : "profile-form")}>
                 <span aria-hidden="true">＋</span> {pendingUploadCount ? `Continuar subida (${pendingUploadCount})` : profiles.length ? "Añadir obra" : "Crear perfil"}
               </button>
@@ -596,7 +596,7 @@ function FamilyArchive({ onSessionResolved, onSessionChanged }: { onSessionResol
             <header className="section-heading profiles-heading">
               <div>
                 <h1 id="profiles-title">Nuestros pequeños artistas</h1>
-                <p className="section-intro">Personaliza sus perfiles y compártelos con la familia.</p>
+                <p className="section-intro">Crea un perfil para cada niño.</p>
               </div>
               <button type="button" className="button primary" disabled={busy}
                 onClick={() => navigate("profile-form")}>

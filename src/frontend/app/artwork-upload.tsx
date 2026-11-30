@@ -95,7 +95,7 @@ export default function ArtworkUpload({ profiles, onSaved, onDone, onBusyChange,
       <h1 ref={heading} tabIndex={-1} className="upload-heading">Añadir obras</h1>
     </header>
     <ol className="upload-steps" aria-label="Pasos de la subida">{(["Fotografías", "Preparar", "Detalles"] as const).map((label, index) => <li key={label} aria-current={step === index + 1 ? "step" : undefined}><button type="button" disabled={busy || preparing > 0 || !drafts.length || index + 1 > step} onClick={() => goToStep((index + 1) as 1 | 2 | 3)}><span>{index + 1}</span> {label}</button></li>)}</ol>
-    {step === 2 && <p className="hint">Ajusta el encuadre o el color. Conservamos el original.</p>}
+    {step === 2 && <p className="hint">Mejora la fotografía antes de guardarla.</p>}
     <div hidden={step !== 1} className={`upload-dropzone${dragging ? " dragging" : ""}`} onDragEnter={event => {
       event.preventDefault(); if (!busy && event.dataTransfer.types.includes("Files")) { dragDepth.current++; setDragging(true); }
     }} onDragOver={event => { event.preventDefault(); event.dataTransfer.dropEffect = busy ? "none" : "copy"; }} onDragLeave={event => {
@@ -113,7 +113,6 @@ export default function ArtworkUpload({ profiles, onSaved, onDone, onBusyChange,
           <small>{draft.saved ? "Guardada" : draft.error ? "Revisa esta fotografía" : busy && current === (draft.title.trim() || fileTitle(draft.file)) ? "Guardando…" : "Pendiente de guardar"}</small>
           {!draft.saved && <button type="button" className="selection-remove" aria-label={`Quitar fotografía ${index + 1}`} disabled={busy || preparing > 0} onClick={() => setDrafts(items => items.filter(item => item.id !== draft.id))}>×</button>}
         </li>)}</ul>
-        <small>Las fotografías repetidas no se añaden otra vez a esta selección.</small>
       </>}
     </div>
     {error && <p className="message error" role="alert">{error}</p>}

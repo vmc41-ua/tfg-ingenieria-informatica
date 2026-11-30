@@ -71,7 +71,7 @@ export default function ProfileSharing({ profile }: { profile: Profile }) {
   return (
     <section className="profile-sharing" aria-label="Compartir perfil infantil">
       <h2 ref={heading} tabIndex={-1}>Compartir el perfil de {profile.name}</h2>
-      <p className="hint">La persona que invites podrá ver y subir dibujos a este perfil. El enlace caduca en siete días y se usa una sola vez.</p>
+      <p className="hint">Comparte este perfil para que otra persona pueda ver y subir dibujos. El código de invitación es de un único uso y caduca a los siete días.</p>
       <div><button type="button" className="button secondary" onClick={() => void createLink()} disabled={busy}>Crear invitación</button></div>
       {link && (
         <div className="invitation-link">
