@@ -279,6 +279,19 @@ export default function ArtworkCollections({ artworks, profiles, inGallery, visi
             </ul>
           ) : !editingWorks && <div className="empty"><h2>Esta colección está vacía</h2><p>Usa «Editar obras» para añadir dibujos de la galería.</p></div>}
           <div className="collection-tools">
+            <div className="actions" role="group" aria-label="Exportar colección">
+              <button className="text-button" disabled={busy || !selected.artworkIds.length} onClick={() => {
+                void perform(async () => {
+                  const response = await fetch(`/api/collections/${selected.id}/archive`, { cache: "no-store", signal: AbortSignal.timeout(120_000) });
+                  if (!response.ok) throw new Error("No se pudo descargar la colección.");
+                  const url = URL.createObjectURL(await response.blob());
+                  const link = document.createElement("a");
+                  link.href = url; link.download = `Recuerdos - ${selected.name.replace(/[^\p{L}\p{N} ._-]/gu, "-")}.zip`;
+                  document.body.append(link); link.click(); link.remove();
+                  window.setTimeout(() => URL.revokeObjectURL(url), 60_000);
+                }, "No se pudo descargar la colección. Actualiza la página para comprobar las obras disponibles e inténtalo de nuevo.");
+              }}>Descargar originales y datos (ZIP)</button>
+            </div>
             <div className="actions" role="group" aria-label="Gestionar colección">
               <button className="text-button" ref={presentationButton} disabled={busy} aria-expanded={editingPresentation} aria-controls="collection-presentation" onClick={() => { setEditingPresentation(!editingPresentation); setRenaming(false); }}>Portada y dedicatoria</button>
               <button className="text-button" disabled={busy} onClick={() => {

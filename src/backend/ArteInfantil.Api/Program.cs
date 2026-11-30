@@ -16,6 +16,7 @@ builder.Services.AddScoped<IArtworkLinkRepository, ArtworkLinkRepository>();
 builder.Services.AddScoped<IArtworkVoiceNoteRepository, ArtworkVoiceNoteRepository>();
 builder.Services.AddSingleton<IAudioConverter, FfmpegAudioConverter>();
 builder.Services.AddScoped<IArtworkCollectionRepository, ArtworkCollectionRepository>();
+builder.Services.AddScoped<ICollectionArchiveExporter, CollectionArchiveExporter>();
 var artworkPhotoDirectory = builder.Configuration["ArtworkPhotos:Directory"] ??
     Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "ArteInfantil", "ArtworkPhotos");
 builder.Services.AddSingleton<IArtworkPhotoStorage>(new LocalArtworkPhotoStorage(artworkPhotoDirectory));

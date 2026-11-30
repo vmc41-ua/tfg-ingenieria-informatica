@@ -10,7 +10,7 @@ namespace ArteInfantil.Api.Controllers
     [ApiController]
     [Authorize]
     [Route("api/collections")]
-    public sealed class CollectionsController(IArtworkCollectionRepository collections) : ControllerBase
+    public sealed class CollectionsController(IArtworkCollectionRepository collections, ICollectionArchiveExporter archives) : ControllerBase
     {
         private Guid OwnerId => Guid.Parse(User.FindFirstValue(ClaimTypes.NameIdentifier)!);
 
@@ -71,6 +71,18 @@ namespace ArteInfantil.Api.Controllers
                 : NotFound();
         }
 
+        [HttpGet("{id:guid}/archive")]
+        public async Task<IActionResult> DownloadArchiveAsync(Guid id, CancellationToken cancellationToken)
+        {
+            Response.Headers.CacheControl = "private, no-store";
+            Response.Headers.XContentTypeOptions = "nosniff";
+            try
+            {
+                Stream? stream = await archives.ExportAsync(OwnerId, id, cancellationToken);
+                return stream is null ? NotFound() : File(stream, "application/zip", $"recuerdos-{id:N}.zip");
+            }
+            catch (CollectionArchiveUnavailableException exception) { return Problem(statusCode: 409, title: exception.Message); }
+        }
         public sealed record CollectionInput([Required, StringLength(ArtworkCollection.NameMaxLength)] string Name,
             [MaxLength(1000)] Guid[]? ArtworkIds = null,
             [StringLength(ArtworkCollection.DedicationMaxLength)] string? Dedication = null, Guid? CoverArtworkId = null);
