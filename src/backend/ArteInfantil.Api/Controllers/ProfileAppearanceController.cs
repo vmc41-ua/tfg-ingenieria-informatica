@@ -112,7 +112,7 @@ namespace ArteInfantil.Api.Controllers
 
             child.SetPhoto(null); await db.SaveChangesAsync(ct); return NoContent();
         }
-        private IActionResult InvalidPhoto()
+        private ObjectResult InvalidPhoto()
         {
             return Problem(statusCode: 400, title: "Elige una fotografía JPEG o PNG de hasta 2 MiB y 16 megapíxeles.");
         }

@@ -14,7 +14,7 @@ import DateField from "./date-field";
 import CreationPlace from "./creation-place";
 import OutlineIcon from "./outline-icon";
 import { notifySessionChange, useSessionSynchronization } from "./session-events";
-import { useEffect, useRef, useState, type FormEvent, type ReactNode } from "react";
+import { useEffect, useRef, useState, type SubmitEvent, type ReactNode } from "react";
 import logo from "../../../assets/branding/logo-oficial.png";
 import { ageAt, api, ApiError, dateLabel, localDate, type Artwork, type Profile } from "./api";
 
@@ -232,7 +232,7 @@ function FamilyArchive({ onSessionResolved, onSessionChanged }: { onSessionResol
     }
   }
 
-  function signIn(event: FormEvent<HTMLFormElement>) {
+  function signIn(event: SubmitEvent<HTMLFormElement>) {
     event.preventDefault();
     const form = event.currentTarget;
     const nextErrors: Record<string, string> = {};
@@ -282,7 +282,7 @@ function FamilyArchive({ onSessionResolved, onSessionChanged }: { onSessionResol
     setNotice("");
   }
 
-  function saveProfile(event: FormEvent<HTMLFormElement>) {
+  function saveProfile(event: SubmitEvent<HTMLFormElement>) {
     event.preventDefault();
     const fields = new FormData(event.currentTarget);
     const data = { name: String(fields.get("name")).trim(), birthDate: String(fields.get("birthDate")) };
@@ -316,7 +316,7 @@ function FamilyArchive({ onSessionResolved, onSessionChanged }: { onSessionResol
     }, "No se pudo eliminar el perfil. Actualiza la página e inténtalo de nuevo.");
   }
 
-  function saveAccount(event: FormEvent<HTMLFormElement>) {
+  function saveAccount(event: SubmitEvent<HTMLFormElement>) {
     event.preventDefault();
     const fields = new FormData(event.currentTarget);
     void perform(async () => {
@@ -328,7 +328,7 @@ function FamilyArchive({ onSessionResolved, onSessionChanged }: { onSessionResol
     }, "No se pudo actualizar tu perfil.");
   }
 
-  function changePassword(event: FormEvent<HTMLFormElement>) {
+  function changePassword(event: SubmitEvent<HTMLFormElement>) {
     event.preventDefault();
     const form = event.currentTarget;
     const fields = new FormData(form);

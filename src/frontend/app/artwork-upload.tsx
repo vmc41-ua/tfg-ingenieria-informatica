@@ -2,7 +2,7 @@
 
 import { Field, ValidatedForm } from "./form-validation";
 
-import { useEffect, useId, useRef, useState, type FormEvent } from "react";
+import { useEffect, useId, useRef, useState, type SubmitEvent } from "react";
 import { api, ApiError, localDate, type Artwork, type Profile, type PhotoAdjustment } from "./api";
 import ArtworkFields from "./artwork-fields";
 import PhotoTools, { originalPhoto, validAdjustment } from "./photo-tools";
@@ -30,7 +30,7 @@ export default function ArtworkUpload({ profiles, onSaved, onDone, onBusyChange,
   useEffect(() => { onPendingChange(pending.length); }, [pending.length, onPendingChange]);
   useEffect(() => {
     if (!pending.length && !preparing) return;
-    function beforeUnload(event: BeforeUnloadEvent) { event.preventDefault(); event.returnValue = ""; }
+    function beforeUnload(event: BeforeUnloadEvent) { event.preventDefault(); }
     window.addEventListener("beforeunload", beforeUnload);
     return () => window.removeEventListener("beforeunload", beforeUnload);
   }, [pending.length, preparing]);
@@ -64,7 +64,7 @@ export default function ArtworkUpload({ profiles, onSaved, onDone, onBusyChange,
       ].filter(Boolean).join(" "));
     } finally { setPreparing(count => count - 1); }
   }
-  async function save(event: FormEvent<HTMLFormElement>) {
+  async function save(event: SubmitEvent<HTMLFormElement>) {
     event.preventDefault();
     if (step !== 3 || busy || preparing || pending.some(draft => !validAdjustment(draft.adjustment))) return;
     setBusy(true); onBusyChange(true); setError("");

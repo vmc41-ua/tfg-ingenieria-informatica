@@ -1,6 +1,6 @@
 ﻿"use client";
 
-import { useEffect, useRef, useState, type FormEvent } from "react";
+import { useEffect, useRef, useState, type SubmitEvent } from "react";
 import { api, ApiError, type Artwork, type Profile } from "./api";
 import ArtworkFields, { type ArtworkFieldsValue } from "./artwork-fields";
 import PhotoTools, { originalPhoto, validAdjustment } from "./photo-tools";
@@ -14,7 +14,7 @@ export default function ArtworkEditor({ artwork, profile, onSaved, onCancel, onB
   const [error, setError] = useState("");
   const heading = useRef<HTMLHeadingElement>(null);
   useEffect(() => { heading.current?.focus(); }, [step]);
-  async function save(event: FormEvent<HTMLFormElement>) {
+  async function save(event: SubmitEvent<HTMLFormElement>) {
     event.preventDefault();
     if (busy || step !== 2 || !validAdjustment(view)) return;
     setBusy(true); onBusyChange(true); setError("");

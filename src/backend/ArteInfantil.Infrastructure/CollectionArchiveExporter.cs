@@ -122,11 +122,9 @@ namespace ArteInfantil.Infrastructure
                         }, _jsonOptions, cancellationToken);
                     }
 
-                    await using (Stream readme = archive.CreateEntry("LEEME.txt", CompressionLevel.Fastest).Open())
-                    {
-                        string text = "Colección de Recuerdos\r\n\r\nLas carpetas obras contienen las fotografías originales y las notas de voz disponibles.\r\ncoleccion.json conserva los perfiles, las fechas, los detalles, los recortes y las zonas etiquetadas.\r\nLas relaciones entre bocetos y obras terminadas incluyen solo las obras de esta colección.\r\nEsta descarga permite conservar los archivos fuera de Recuerdos; no es una copia de la base de datos ni se importa automáticamente.\r\n";
-                        await readme.WriteAsync(Encoding.UTF8.GetBytes(text), cancellationToken);
-                    }
+                    await using Stream readme = archive.CreateEntry("LEEME.txt", CompressionLevel.Fastest).Open();
+                    string text = "Colección de Recuerdos\r\n\r\nLas carpetas obras contienen las fotografías originales y las notas de voz disponibles.\r\ncoleccion.json conserva los perfiles, las fechas, los detalles, los recortes y las zonas etiquetadas.\r\nLas relaciones entre bocetos y obras terminadas incluyen solo las obras de esta colección.\r\nEsta descarga permite conservar los archivos fuera de Recuerdos; no es una copia de la base de datos ni se importa automáticamente.\r\n";
+                    await readme.WriteAsync(Encoding.UTF8.GetBytes(text), cancellationToken);
                 }
                 output.Position = 0;
                 return output;

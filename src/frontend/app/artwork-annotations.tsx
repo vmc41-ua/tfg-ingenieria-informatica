@@ -1,7 +1,7 @@
 ﻿"use client";
 
 import { Field, ValidatedForm } from "./form-validation";
-import { useEffect, useRef, useState, type CSSProperties, type FormEvent, type MouseEvent, type ReactNode } from "react";
+import { useEffect, useRef, useState, type CSSProperties, type SubmitEvent, type MouseEvent, type ReactNode } from "react";
 import { api, ApiError, type Artwork } from "./api";
 import OutlineIcon from "./outline-icon";
 
@@ -109,7 +109,7 @@ export default function ArtworkAnnotations({ artwork, editable, onLabelsChange, 
     const marker = activeId ? markers.current.get(activeId) : null;
     (marker ?? (tagging ? imageTarget.current : modeButton.current))?.focus({ preventScroll: true });
   }
-  async function save(event: FormEvent<HTMLFormElement>) {
+  async function save(event: SubmitEvent<HTMLFormElement>) {
     event.preventDefault();
     if (busy || !draft || !label.trim()) return;
     setBusy(true); setError("");

@@ -2,7 +2,7 @@
 
 import { Field, ValidatedForm } from "./form-validation";
 
-import { useEffect, useRef, useState, type FormEvent } from "react";
+import { useEffect, useRef, useState, type SubmitEvent } from "react";
 import CollectionForm, { type CollectionDraft } from "./collection-form";
 import OutlineIcon from "./outline-icon";
 import ProfileAvatar from "./profile-avatar";
@@ -111,7 +111,7 @@ export default function ArtworkCollections({ artworks, profiles, inGallery, visi
     }, "No se pudo crear la colección. Tus datos siguen aquí para que puedas reintentarlo.");
   }
 
-  function rename(event: FormEvent<HTMLFormElement>, collection: Collection) {
+  function rename(event: SubmitEvent<HTMLFormElement>, collection: Collection) {
     event.preventDefault();
     const name = String(new FormData(event.currentTarget).get("name")).trim();
     void perform(async () => {
