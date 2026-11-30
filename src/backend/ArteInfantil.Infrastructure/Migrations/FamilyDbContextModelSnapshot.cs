@@ -13,7 +13,6 @@ namespace ArteInfantil.Infrastructure.Migrations
     [DbContext(typeof(FamilyDbContext))]
     partial class FamilyDbContextModelSnapshot : ModelSnapshot
     {
-        /// <inheritdoc />
         protected override void BuildModel(ModelBuilder modelBuilder)
         {
 #pragma warning disable 612, 618

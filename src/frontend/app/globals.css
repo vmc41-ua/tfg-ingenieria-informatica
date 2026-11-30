@@ -456,6 +456,8 @@ textarea { resize: vertical; }
   .artwork-sheet-photo { position: static; }
   .artwork-sheet-photo img { max-height: 14rem; }
 }
+
+/* Subida por pasos y espacio de preparación de fotografías. */
 .welcome { --paper: #fcfaf4; --white: #fffefa; }
 .workspace .button { border-radius: .55rem; }
 .workspace input, .workspace textarea, .workspace select { border-color: #d0d4d1; }
@@ -536,6 +538,8 @@ textarea { resize: vertical; }
 .validated-field { display: grid; gap: .38rem; min-width: 0; }
 .field-error { color: #8b3545; font-size: .88rem; line-height: 1.4; }
 input[aria-invalid="true"], select[aria-invalid="true"], textarea[aria-invalid="true"] { border-color: #b15a68; }
+
+/* Preparar la fotografía: imagen protagonista y controles debajo. */
 .upload-step-2 .photo-tools, .photo-editor .photo-tools { display: flex; flex-direction: column; align-items: stretch; max-width: 46rem; margin-inline: auto; }
 .upload-step-2 .photo-stage, .photo-editor .photo-stage { width: 100%; }
 .upload-step-2 .photo-toolbar, .photo-editor .photo-toolbar { display: flex; justify-content: center; flex-wrap: wrap; gap: .55rem; }
@@ -556,6 +560,8 @@ input[aria-invalid="true"], select[aria-invalid="true"], textarea[aria-invalid="
 .photo-toolbar .tool-button.active { color: #65458a; background: #eee5f6; border-color: #65458a; box-shadow: inset 0 0 0 1px #65458a; }
 .photo-toolbar .tool-button:focus-visible { outline: 2px solid #65458a; outline-offset: 3px; }
 .photo-toolbar .outline-icon { width: 22px; height: 22px; }
+
+/* Identidad compartida con la portada. */
 .workspace { --paper: #fcfbfe; --accent: #7553a3; --accent-dark: #5e3f88; --line: #e2dce9; background: var(--paper); }
 .workspace .button { border-radius: .85rem; }
 .workspace .secondary { color: var(--accent-dark); }
@@ -618,7 +624,9 @@ input[aria-invalid="true"], select[aria-invalid="true"], textarea[aria-invalid="
 .portrait-upload:focus-within .portrait-upload-label, .audio-upload:focus-within > span { outline: 2px solid #7553a3; outline-offset: 3px; }
 .portrait-upload input, .audio-upload input { position: absolute; width: 1px; height: 1px; min-height: 0; padding: 0; border: 0; overflow: hidden; clip-path: inset(50%); }
 
-.workspace .calendar-day:hover, .workspace .calendar-heading select, .workspace .date-trigger:hover, .workspace .annotation-list li, .workspace .success, .workspace .invitation-banner { background: #f0e9f8; }
+.workspace .calendar-day:hover, .workspace .calendar-heading select,
+.workspace .date-trigger:hover, .workspace .annotation-list li,
+.workspace .success, .workspace .invitation-banner { background: #f0e9f8; }
 .workspace .favorite-button { color: #65458a; }
 .workspace .favorite-button[aria-pressed="true"] { color: #65458a; background: #eee3f7; border-color: #bca7d2; }
 .workspace .filter-chip[aria-expanded="true"] { background: #eee3f7; border-color: #bca7d2; color: #65458a; }
@@ -679,11 +687,16 @@ input[aria-invalid="true"], select[aria-invalid="true"], textarea[aria-invalid="
 .collection-select-card img { width: 100%; height: 8rem; object-fit: contain; grid-column: 1 / -1; grid-row: 1; background: #f6f2fa; border-radius: .4rem; }
 .collection-select-card span { min-width: 0; }
 .collection-select-card small { display: block; color: var(--muted); font-size: .85rem; }
+.collection-dedication { white-space: pre-wrap; overflow-wrap: anywhere; margin: 0 0 1.5rem; padding: 1.1rem 1.4rem; border-left: 3px solid #bca3d3; font: 1.2rem/1.6 Georgia, serif; }
 .collection-authors { font-size: .95rem; }
+.collection-presentation-form { margin-bottom: 1.5rem; max-width: 45rem; }
 .membership-options { display: grid; gap: .75rem; padding: 1rem; margin-top: .6rem; border: 1px solid #e1d8ec; border-radius: .8rem; }
 .membership-options label { display: flex; align-items: center; gap: .6rem; overflow-wrap: anywhere; min-width: 0; }
 .membership-options input { width: 1.2rem; height: 1.2rem; accent-color: #7653a4; flex-shrink: 0; }
 .artwork-membership { margin: 1rem 0; }
+
+
+/* The artwork has its own reading view; tools appear only when requested. */
 .workspace [hidden] { display: none !important; }
 .artwork-detail.artwork-viewer { display: block; max-width: 76rem; margin-inline: auto; padding: 0; border: 0; background: transparent; }
 .viewer-navigation { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: .75rem; margin-bottom: 1.25rem; }
@@ -749,6 +762,3 @@ input[aria-invalid="true"], select[aria-invalid="true"], textarea[aria-invalid="
   .viewer-supplements .creative-process { padding-inline: .5rem; }
   .artwork-edit-flow .draft-preview { position: static; }
 }
-
-.collection-dedication { white-space: pre-wrap; overflow-wrap: anywhere; margin: 0 0 1.5rem; padding: 1.1rem 1.4rem; border-left: 3px solid #bca3d3; font: 1.2rem/1.6 Georgia, serif; }
-.collection-presentation-form { margin-bottom: 1.5rem; max-width: 45rem; }

@@ -3,9 +3,9 @@ using ArteInfantil.Infrastructure;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.EntityFrameworkCore;
 
-var builder = WebApplication.CreateBuilder(args);
+WebApplicationBuilder builder = WebApplication.CreateBuilder(args);
 
-var connectionString = builder.Configuration.GetConnectionString("FamilyDatabase")
+string connectionString = builder.Configuration.GetConnectionString("FamilyDatabase")
     ?? throw new InvalidOperationException("Falta configurar la conexión FamilyDatabase.");
 
 builder.Services.AddDbContext<FamilyDbContext>(options => options.UseSqlServer(connectionString));
@@ -17,7 +17,7 @@ builder.Services.AddScoped<IArtworkVoiceNoteRepository, ArtworkVoiceNoteReposito
 builder.Services.AddSingleton<IAudioConverter, FfmpegAudioConverter>();
 builder.Services.AddScoped<IArtworkCollectionRepository, ArtworkCollectionRepository>();
 builder.Services.AddScoped<ICollectionArchiveExporter, CollectionArchiveExporter>();
-var artworkPhotoDirectory = builder.Configuration["ArtworkPhotos:Directory"] ??
+string artworkPhotoDirectory = builder.Configuration["ArtworkPhotos:Directory"] ??
     Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "ArteInfantil", "ArtworkPhotos");
 builder.Services.AddSingleton<IArtworkPhotoStorage>(new LocalArtworkPhotoStorage(artworkPhotoDirectory));
 builder.Services.AddSingleton(TimeProvider.System);
@@ -46,7 +46,7 @@ builder.Services.AddControllers();
 builder.Services.AddOpenApi();
 builder.Services.AddHostedService<ArteInfantil.Api.PhotoDeletionWorker>();
 
-var app = builder.Build();
+WebApplication app = builder.Build();
 
 if (app.Environment.IsDevelopment())
 {
