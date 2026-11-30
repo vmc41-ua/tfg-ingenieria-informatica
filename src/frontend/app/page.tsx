@@ -13,6 +13,7 @@ import ProfileSharing from "./profile-sharing";
 import DateField from "./date-field";
 import CreationPlace from "./creation-place";
 import OutlineIcon from "./outline-icon";
+import { notifySessionChange, useSessionSynchronization } from "./session-events";
 import { useEffect, useRef, useState, type FormEvent, type ReactNode } from "react";
 import logo from "../../../assets/branding/logo-oficial.png";
 import { ageAt, api, ApiError, dateLabel, localDate, type Artwork, type Profile } from "./api";
@@ -34,6 +35,11 @@ async function loadFamilyArchive() {
 }
 
 export default function Home() {
+  const { version, rememberSession, restartSession } = useSessionSynchronization();
+  return <FamilyArchive key={version} onSessionResolved={rememberSession} onSessionChanged={restartSession} />;
+}
+
+function FamilyArchive({ onSessionResolved, onSessionChanged }: { onSessionResolved: (email: string | null | undefined) => void; onSessionChanged: () => void }) {
   const [email, setEmail] = useState<string | null | undefined>();
   const [accountPhoto,setAccountPhoto]=useState<string|null>(null);
   const [displayName, setDisplayName] = useState("");
@@ -79,6 +85,7 @@ export default function Home() {
   const [error, setError] = useState("");
   const [notice, setNotice] = useState("");
 
+  useEffect(() => { onSessionResolved(email); }, [email, onSessionResolved]);
 
   function rememberCollection(id: string | null, origin: "gallery" | "collections", replace = false) {
     const url = new URL(window.location.href);
@@ -244,9 +251,8 @@ export default function Home() {
     void perform(async () => {
       if (registering) await api("/account/register", "POST", credentials);
       await api("/account/login", "POST", credentials);
-      const session = await api<Session>("/account/session");
-      setDisplayName(session.displayName ?? ""); setAccountPhoto(session.photoUrl ?? null);
-      setEmail(session.email);
+      notifySessionChange();
+      onSessionChanged();
     }, reason => {
       if (reason instanceof ApiError && reason.status === 401) return "El correo o la contraseña no son correctos.";
       if (!(reason instanceof ApiError)) return "No se pudo conectar. Comprueba tu conexión e inténtalo de nuevo.";
@@ -357,9 +363,8 @@ export default function Home() {
   function logout() {
     void perform(async () => {
       await api("/account/logout", "POST");
-      setEmail(null); setDisplayName(""); setAccountPhoto(null);
-      setProfiles([]); setArtworks([]);
-      navigate("gallery");
+      notifySessionChange();
+      onSessionChanged();
     }, "No se pudo cerrar la sesión.");
   }
 
